@@ -1,0 +1,2 @@
+cn.com.wucheer.yicheng.framework.redis.config.YichengRedisAutoConfiguration
+cn.com.wucheer.yicheng.framework.redis.config.YichengCacheAutoConfiguration

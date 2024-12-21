@@ -1,0 +1,3 @@
+cn.com.wucheer.yicheng.framework.mq.redis.config.YichengRedisMQProducerAutoConfiguration
+cn.com.wucheer.yicheng.framework.mq.redis.config.YichengRedisMQConsumerAutoConfiguration
+cn.com.wucheer.yicheng.framework.mq.rabbitmq.config.YichengRabbitMQAutoConfiguration

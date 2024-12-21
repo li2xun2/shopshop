@@ -1,0 +1,3 @@
+cn.com.wucheer.yicheng.framework.security.config.YichengSecurityAutoConfiguration
+cn.com.wucheer.yicheng.framework.security.config.YichengWebSecurityConfigurerAdapter
+cn.com.wucheer.yicheng.framework.operatelog.config.YichengOperateLogConfiguration

@@ -1,0 +1,4 @@
+cn.com.wucheer.yicheng.framework.idempotent.config.YichengIdempotentConfiguration
+cn.com.wucheer.yicheng.framework.lock4j.config.YichengLock4jConfiguration
+cn.com.wucheer.yicheng.framework.ratelimiter.config.YichengRateLimiterConfiguration
+cn.com.wucheer.yicheng.framework.signature.config.YichengApiSignatureAutoConfiguration

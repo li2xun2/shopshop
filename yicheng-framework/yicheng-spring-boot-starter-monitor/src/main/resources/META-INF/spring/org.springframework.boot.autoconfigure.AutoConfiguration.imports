@@ -1,0 +1,2 @@
+cn.com.wucheer.yicheng.framework.tracer.config.YichengTracerAutoConfiguration
+cn.com.wucheer.yicheng.framework.tracer.config.YichengMetricsAutoConfiguration

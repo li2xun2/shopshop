@@ -1,0 +1,6 @@
+cn.com.wucheer.yicheng.framework.apilog.config.YichengApiLogAutoConfiguration
+cn.com.wucheer.yicheng.framework.jackson.config.YichengJacksonAutoConfiguration
+cn.com.wucheer.yicheng.framework.swagger.config.YichengSwaggerAutoConfiguration
+cn.com.wucheer.yicheng.framework.web.config.YichengWebAutoConfiguration
+cn.com.wucheer.yicheng.framework.xss.config.YichengXssAutoConfiguration
+cn.com.wucheer.yicheng.framework.banner.config.YichengBannerAutoConfiguration

@@ -1,0 +1,1 @@
+package cn.com.wucheer.yicheng.module.crm.framework.permission.core;

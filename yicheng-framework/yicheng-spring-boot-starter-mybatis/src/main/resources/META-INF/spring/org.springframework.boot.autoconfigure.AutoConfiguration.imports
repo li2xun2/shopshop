@@ -1,0 +1,3 @@
+cn.com.wucheer.yicheng.framework.datasource.config.YichengDataSourceAutoConfiguration
+cn.com.wucheer.yicheng.framework.mybatis.config.YichengMybatisAutoConfiguration
+cn.com.wucheer.yicheng.framework.translate.config.YichengTranslateAutoConfiguration

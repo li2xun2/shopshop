@@ -1,0 +1,4 @@
+http://www.wucheer.com.cn
+Application Version: ${yicheng.info.version}
+Spring Boot Version: ${spring-boot.version}
+【悟诚信息：用信息技术推送商业和社会进步】易程低代码开发平台
