@@ -119,6 +119,7 @@
           </el-row>
         </el-skeleton>
       </el-card>
+
     </el-col>
     <el-col :xl="8" :lg="8" :md="24" :sm="24" :xs="24" class="mb-8px">
       <el-card shadow="never">
