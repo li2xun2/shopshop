@@ -43,7 +43,7 @@
         <el-button
           type="primary"
           plain
-          @click="openForm('create')"
+          @click="openForm()"
           v-hasPermi="['system:doc:create']"
         >
           <Icon icon="ep:plus" class="mr-5px" /> 新增
@@ -80,7 +80,7 @@
           <el-button
             link
             type="primary"
-            @click="openForm('update', scope.row.id)"
+            @click="openForm(scope.row.id)"
             v-hasPermi="['system:doc:update']"
           >
             编辑
@@ -113,14 +113,14 @@
 import { dateFormatter } from '@/utils/formatTime'
 import download from '@/utils/download'
 import { DocApi, DocVO } from '@/api/system/doc'
-import DocForm from './DocForm.vue'
+//import DocForm from './DocForm.vue'
 
 /** 在线文档 列表 */
 defineOptions({ name: 'Doc' })
 
 const message = useMessage() // 消息弹窗
 const { t } = useI18n() // 国际化
-const { currentRoute, push } = useRouter() // 路由
+const { push } = useRouter() // 路由
 
 const loading = ref(true) // 列表的加载中
 const list = ref<DocVO[]>([]) // 列表的数据

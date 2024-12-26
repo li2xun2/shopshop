@@ -1,17 +1,21 @@
 <template>
-  <div style="top: 0">
-    <span>本地上传EXCEL：</span>
-    <input id="uploadBtn" type="file" @change="loadExcel" />
+  <div style="top: 0; display: flex; justify-content: space-between; align-items: center">
+    <div>
+      <span class="span">本地上传：</span>
+      <input id="uploadBtn" type="file" @change="loadExcel" />
 
-    <span>从模版导入：</span>
+      <span class="span">从模版导入：</span>
 
-    <select v-model="selected" @change="selectExcel">
-      <option disabled value="">请选择模版</option>
-      <option v-for="option in options" :key="option.text" :value="option.value">
-        {{ option.text }}
-      </option>
-    </select>
-    <button @click="downloadExcel" style="margin-left:50px;">导出EXCEL</button>
+      <select v-model="selected" @change="selectExcel">
+        <option disabled value="">请选择模版</option>
+        <option v-for="option in options" :key="option.text" :value="option.value">
+          {{ option.text }}
+        </option>
+      </select>
+    </div>
+    <div>
+      <button @click="downloadExcel">导出EXCEL</button>
+    </div>
   </div>
   <div id="luckysheet"></div>
   <div v-show="isMaskShow" id="tip">下载中...</div>
@@ -138,7 +142,7 @@ onMounted(() => {
   padding: 0px;
   /**position: absolute;**/
   width: 100%;
-  min-height: 500px;
+  min-height: 600px;
   left: 0px;
   top: 30px;
   bottom: 0px;
@@ -162,4 +166,14 @@ onMounted(() => {
   justify-content: center;
   display: flex;
 }
+.span{
+  margin-right: 10px;
+  height:32px;
+  line-height: 32px;
+  color:#606266;
+}
+.luckysheet-stat-area{
+  background: #606266 !important;
+}
+
 </style>
