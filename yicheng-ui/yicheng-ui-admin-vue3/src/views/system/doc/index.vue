@@ -120,6 +120,7 @@ defineOptions({ name: 'Doc' })
 
 const message = useMessage() // 消息弹窗
 const { t } = useI18n() // 国际化
+const { currentRoute, push } = useRouter() // 路由
 
 const loading = ref(true) // 列表的加载中
 const list = ref<DocVO[]>([]) // 列表的数据
@@ -158,10 +159,21 @@ const resetQuery = () => {
   handleQuery()
 }
 
-/** 添加/修改操作 */
+/** 添加/修改操作 -- 原始的 打开添加/编辑 弹窗
 const formRef = ref()
 const openForm = (type: string, id?: number) => {
   formRef.value.open(type, id)
+}*/
+
+/** 添加/修改操作 -- 以新页签的方式 打开*/
+const openForm = (id?: number) => {
+  console.info(id);
+  push({
+    path: '/system/luckysheet',//打开在线文档编辑器
+    query: {
+      id: id
+    }
+  })
 }
 
 /** 删除按钮操作 */

@@ -1,5 +1,5 @@
 <template>
-  <Dialog :title="dialogTitle" v-model="dialogVisible">
+  <Dialog :title="dialogTitle" v-model="dialogVisible" :fullscreen="true" width="100%" top="0">
     <el-form
       ref="formRef"
       :model="formData"
@@ -7,26 +7,36 @@
       label-width="100px"
       v-loading="formLoading"
     >
-      <el-form-item label="创建人ID" prop="createuserid">
-        <el-input v-model="formData.createuserid" placeholder="请输入创建人ID" />
-      </el-form-item>
-      <el-form-item label="创建人" prop="createrusername">
-        <el-input v-model="formData.createrusername" placeholder="请输入创建人名称" />
-      </el-form-item>
-      <el-form-item label="创建时间" prop="createtime">
-        <el-date-picker
-          v-model="formData.createtime"
-          type="date"
-          value-format="x"
-          placeholder="选择创建时间"
-        />
-      </el-form-item>
-      <el-form-item label="文档内容" prop="content">
-        <LuckySheet v-model="formData.content" />
-      </el-form-item>
-      <el-form-item label="标题" prop="title">
-        <el-input v-model="formData.title" placeholder="请输入标题" />
-      </el-form-item>
+      <el-row>
+        <el-col :span="12">
+          <el-form-item label="文档标题" prop="title">
+            <el-input v-model="formData.title" placeholder="请输入文档标题" />
+          </el-form-item>
+        </el-col>
+        <el-col :span="6">
+          <el-form-item label="创建人" prop="createrusername">
+            <el-input v-model="formData.createrusername" placeholder="请输入创建人名称" />
+          </el-form-item>
+        </el-col>
+        <el-col :span="6">
+          <el-form-item label="创建时间" prop="createtime">
+            <el-date-picker
+              v-model="formData.createtime"
+              type="date"
+              value-format="x"
+              placeholder="选择创建时间"
+            />
+          </el-form-item>
+        </el-col>
+      </el-row>
+      <el-row>
+        <el-col :span="24">
+          <el-form-item label="文档内容" prop="content">
+            <LuckySheet v-model="formData.content" />
+          </el-form-item>
+        </el-col>
+      </el-row>
+
     </el-form>
     <template #footer>
       <el-button @click="submitForm" type="primary" :disabled="formLoading">确 定</el-button>

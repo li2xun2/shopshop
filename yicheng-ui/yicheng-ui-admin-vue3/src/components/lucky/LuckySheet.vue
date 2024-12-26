@@ -1,5 +1,5 @@
 <template>
-  <div style="position: absolute; top: 0">
+  <div style="top: 0">
     <span>本地上传EXCEL：</span>
     <input id="uploadBtn" type="file" @change="loadExcel" />
 
@@ -136,8 +136,9 @@ onMounted(() => {
 #luckysheet {
   margin: 0px;
   padding: 0px;
-  position: absolute;
+  /**position: absolute;**/
   width: 100%;
+  min-height: 500px;
   left: 0px;
   top: 30px;
   bottom: 0px;
