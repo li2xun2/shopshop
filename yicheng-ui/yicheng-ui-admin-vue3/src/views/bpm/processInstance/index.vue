@@ -1,5 +1,5 @@
 <template>
-  <doc-alert title="流程发起、取消、重新发起" url="https://doc.wucheer.com.cn/bpm/process-instance/" />
+  <doc-alert v-if="false"  title="流程发起、取消、重新发起" url="https://doc.wucheer.com.cn/bpm/process-instance/" />
 
   <ContentWrap>
     <!-- 搜索工作栏 -->
@@ -286,7 +286,7 @@ const handleDetail = (row: ProcessInstanceVO) => {
   router.push({
     name: 'BpmProcessInstanceDetail',
     query: {
-      id: row.id
+      id: row.id//如果是流程表单传实例id，如果是业务表单传单据id
     }
   })
 }

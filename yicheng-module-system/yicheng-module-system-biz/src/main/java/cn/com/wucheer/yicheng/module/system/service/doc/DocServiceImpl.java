@@ -86,6 +86,11 @@ public class DocServiceImpl implements DocService {
     public DocDO getDoc(Long id) {
         return docMapper.selectById(id);
     }
+    
+    @Override
+    public DocDO getDocByIntancesId(String id) {
+        return docMapper.selectOne("process_instance_id", id);
+    }
 
     @Override
     public PageResult<DocDO> getDocPage(DocPageReqVO pageReqVO) {

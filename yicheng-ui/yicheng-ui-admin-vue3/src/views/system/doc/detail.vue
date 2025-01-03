@@ -66,9 +66,12 @@ const formData = ref<{
 // 获取数据
 const getFormData = async () => {
   try {
+    var id= params.id || query.id
     formLoading.value = true
-    console.info(params.id) 
-    const res = await DocApi.getDoc(Number(params.id))
+    //const res = await DocApi.getDoc(Number(id))
+    const res = await DocApi.getDoc(id)
+    console.info("res---------");
+    console.info(res);
     formData.value = res
     console.info(formData.value)
   } catch (error) {
@@ -80,7 +83,12 @@ const getFormData = async () => {
 
 // 页面加载时获取数据
 onMounted(() => {
-  if (params.id) {
+  console.info("query---------");
+  console.info(query);
+  var id= params.id || query.id
+  console.info("ID---------");
+  console.info(id);
+  if (id) {
     //修改文档
     getFormData()
   }else{

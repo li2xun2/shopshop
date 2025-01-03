@@ -66,8 +66,9 @@ public class DocController {
     @Operation(summary = "获得在线文档")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
     @PreAuthorize("@ss.hasPermission('system:doc:query')")
-    public CommonResult<DocRespVO> getDoc(@RequestParam("id") Long id) {
-        DocDO doc = docService.getDoc(id);
+    public CommonResult<DocRespVO> getDoc(@RequestParam("id") String id) {
+//        DocDO doc = docService.getDoc(id);
+        DocDO doc = docService.getDocByIntancesId(id);
         return success(BeanUtils.toBean(doc, DocRespVO.class));
     }
 

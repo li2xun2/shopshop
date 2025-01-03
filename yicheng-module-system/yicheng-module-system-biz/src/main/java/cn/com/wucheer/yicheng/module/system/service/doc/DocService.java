@@ -43,6 +43,14 @@ public interface DocService {
      * @return 在线文档
      */
     DocDO getDoc(Long id);
+    
+    /**
+     * 获得在线文档
+     *
+     * @param id 流程实例ID
+     * @return 在线文档
+     */
+    DocDO getDocByIntancesId(String id);
 
     /**
      * 获得在线文档分页
