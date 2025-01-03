@@ -1,20 +1,19 @@
 <template>
   <div style="top: 0; display: flex; justify-content: space-between; align-items: center">
     <div>
-      <span class="span">本地上传：</span>
-      <input id="uploadBtn" type="file" @change="loadExcel" />
+      <label for="uploadBtn" class="upload-label">本地上传EXCEL</label>
+      <input id="uploadBtn" type="file" @change="loadExcel" accept=".xlsx" class="upload-input" />
 
-      <span class="span">从模版导入：</span>
-
-      <select v-model="selected" @change="selectExcel">
-        <option disabled value="">请选择模版</option>
+      <select v-model="selected" @change="selectExcel" class="template-select" style="margin-left:10px;">
+        <option disabled value="">从模版导入</option>
         <option v-for="option in options" :key="option.text" :value="option.value">
           {{ option.text }}
         </option>
       </select>
     </div>
     <div>
-      <button @click="downloadExcel">导出EXCEL</button>
+      <button @click="downloadExcel" class="upload-label">导出EXCEL</button>
+      <button type="button" @click="saveDocAndClose" class="upload-label" style="margin-left:10px;">保存</button>
     </div>
   </div>
   <div id="luckysheet"></div>
@@ -22,9 +21,28 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, defineProps,defineEmits } from 'vue'
 import { exportExcel } from './export'
 import LuckyExcel from 'luckyexcel'
+import { DocApi } from '@/api/system/doc'
+import { useTagsViewStore } from '@/store/modules/tagsView'
+
+import { useUserStore } from '@/store/modules/user'
+import { ElMessage } from 'element-plus'
+
+const props = defineProps({
+  docTitle: {
+    type: String,
+    default: ''
+  }
+})
+
+console.log('文档标题:', props.docTitle)
+
+const { push, currentRoute } = useRouter() // 路由
+const { delView } = useTagsViewStore() // 视图操作
+
+const emit = defineEmits(['callParentMethod'])
 
 const isMaskShow = ref(false)
 const selected = ref('')
@@ -122,8 +140,44 @@ const selectExcel = (evt) => {
     })
   })
 }
+/**
+ * 导出Excel
+ */
 const downloadExcel = () => {
   exportExcel(luckysheet.getAllSheets(), '下载')
+}
+
+/**
+ * 保存文档
+ */
+const saveDocAndClose = async () => {
+  try {
+    const sheets = window.luckysheet.getAllSheets()
+    const _t = props.docTitle
+    const userStore = useUserStore()
+    const docData = {
+      title: _t || '新建文档',
+      content: JSON.stringify(sheets),
+      createrusername: userStore.user.nickname,
+      createuserid: userStore.user.id,
+      createtime: new Date()
+    }
+    const response = await DocApi.createDoc(docData);
+    console.log('response', response)
+    if (response || response>0) {
+      ElMessage.success('保存成功')
+    }
+    // 关闭当前页签
+    close()
+  } catch (error) {
+    console.error('保存文档失败:', error)
+    ElMessage.error('保存失败')
+  }
+}
+
+/** 关闭按钮 */
+const close = () => {
+  emit('callParentMethod')
 }
 
 // !!! create luckysheet after mounted
@@ -174,6 +228,48 @@ onMounted(() => {
 }
 .luckysheet-stat-area{
   background: #606266 !important;
+}
+
+.upload-label {
+  display: inline-block;
+  padding: 6px 12px;
+  cursor: pointer;
+  background-color: #fff;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  font-size: 14px;
+  color: #606266;
+}
+
+.upload-label:hover {
+  color: #409eff;
+  border-color: #c6e2ff;
+  background-color: #ecf5ff;
+}
+
+.upload-input {
+  display: none;
+}
+
+.template-select {
+  height: 32px;  /* 标准按钮高度 */
+  padding: 0 12px;
+  border: 1px solid #d9d9d9;
+  border-radius: 4px;
+  background-color: #fff;
+  cursor: pointer;
+  outline: none;
+  font-size: 14px;
+  color: #606266;
+}
+
+.template-select:hover {
+  border-color: #409eff;
+}
+
+.template-select:focus {
+  border-color: #409eff;
+  box-shadow: 0 0 0 2px rgba(64,158,255,.2);
 }
 
 </style>

@@ -140,6 +140,7 @@ const getList = async () => {
   loading.value = true
   try {
     const data = await DocApi.getDocPage(queryParams)
+    console.log('data', data);
     list.value = data.list
     total.value = data.total
   } finally {
@@ -206,6 +207,7 @@ const handleExport = async () => {
 
 /** 初始化 **/
 onMounted(() => {
+  console.log('onMounted');
   getList()
 })
 </script>

@@ -41,4 +41,11 @@ export const DocApi = {
   exportDoc: async (params) => {
     return await request.download({ url: `/system/doc/export-excel`, params })
   },
-}
+}
+
+// 获取文档详情
+export const getDoc = (id: number) => {
+  return request.get<DocVO>({
+    url: `/doc/get/${id}`
+  })
+}
