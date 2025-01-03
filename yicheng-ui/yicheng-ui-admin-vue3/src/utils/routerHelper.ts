@@ -11,6 +11,7 @@ const modules = import.meta.glob('../views/**/*.{vue,tsx}')
  */
 export const registerComponent = (componentPath: string) => {
   for (const item in modules) {
+    
     if (item.includes(componentPath)) {
       // 使用异步组件的方式来动态加载组件
       // @ts-ignore

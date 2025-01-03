@@ -647,7 +647,7 @@ const remainingRouter: AppRouteRecordRaw[] = [
     component: Layout,
     name: 'Doc',
     meta: {
-      hidden: false,
+      hidden: true,
       title: '在线文档',
       icon: 'ep:edit'
     },

@@ -8,7 +8,9 @@
           :src="auditIconsMap[processInstance.status]"
           alt=""
         />
-        <div class="text-#878c93 h-15px">编号：{{ id }}</div>
+        <div class="text-#878c93 h-15px">
+          流程编号：{{ id }} 
+          业务ID：{{ processInstance.businessKey }}</div>
         <el-divider class="!my-8px" />
         <div class="flex items-center gap-5 mb-10px h-40px">
           <div class="text-26px font-bold mb-5px">{{ processInstance.name }}</div>
@@ -195,6 +197,8 @@ const getApprovalDetail = async () => {
       taskId: props.taskId
     }
     const data = await ProcessInstanceApi.getApprovalDetail(param)
+    console.info(data);
+
     if (!data) {
       message.error('查询不到审批详情信息！')
       return
@@ -238,6 +242,8 @@ const getApprovalDetail = async () => {
     } else {
       // 注意：data.processDefinition.formCustomViewPath 是组件的全路径，例如说：/crm/contract/detail/index.vue
       BusinessFormComponent.value = registerComponent(data.processDefinition.formCustomViewPath)
+      console.info("111--------");
+      console.info(BusinessFormComponent.value);
     }
 
     // 获取审批节点，显示 Timeline 的数据

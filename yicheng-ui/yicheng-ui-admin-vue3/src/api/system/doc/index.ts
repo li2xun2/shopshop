@@ -18,7 +18,11 @@ export const DocApi = {
   },
 
   // 查询在线文档详情
-  getDoc: async (id: number) => {
+  // getDoc: async (id: number) => {
+  //  return await request.get({ url: `/system/doc/get?id=` + id })
+  //},
+
+  getDoc: async (id: string) => {
     return await request.get({ url: `/system/doc/get?id=` + id })
   },
 
