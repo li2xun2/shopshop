@@ -151,6 +151,7 @@ const remainingRouter: AppRouteRecordRaw[] = [
       }
     ]
   },
+
   {
     path: '/job',
     component: Layout,
@@ -638,6 +639,48 @@ const remainingRouter: AppRouteRecordRaw[] = [
           activeMenu: '/iot/device'
         },
         component: () => import('@/views/iot/device/detail/index.vue')
+      }
+    ]
+  },
+  {
+    path: '/system/doc',
+    component: Layout,
+    name: 'Doc',
+    meta: {
+      hidden: false,
+      title: '在线文档',
+      icon: 'ep:edit'
+    },
+    children: [
+      {
+        path: 'index',
+        component: () => import('@/views/system/doc/index.vue'),
+        name: 'DocIndex',
+        meta: {
+          title: '文档列表',
+          noCache: true,
+          icon: 'ep:edit'
+        }
+      },
+      {
+        path: 'create',
+        component: () => import('@/views/system/doc/create.vue'),
+        name: 'DocCreate',
+        meta: {
+          title: '创建文档',
+          noCache: true,
+          icon: 'ep:edit'
+        }
+      },
+      {
+        path: 'detail/:id',
+        component: () => import('@/views/system/doc/detail.vue'),
+        name: 'DocDetail',
+        meta: {
+          title: '文档详情',
+          noCache: true,
+          icon: 'ep:view'
+        }
       }
     ]
   }
