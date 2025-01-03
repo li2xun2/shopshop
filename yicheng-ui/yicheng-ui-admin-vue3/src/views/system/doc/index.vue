@@ -44,7 +44,6 @@
           type="primary"
           plain
           @click="openForm()"
-          v-hasPermi="['system:doc:create']"
         >
           <Icon icon="ep:plus" class="mr-5px" /> 新增
         </el-button>
@@ -53,7 +52,6 @@
           plain
           @click="handleExport"
           :loading="exportLoading"
-          v-hasPermi="['system:doc:export']"
         >
           <Icon icon="ep:download" class="mr-5px" /> 导出
         </el-button>
@@ -81,7 +79,6 @@
             link
             type="primary"
             @click="openForm(scope.row.id)"
-            v-hasPermi="['system:doc:update']"
           >
             编辑
           </el-button>
@@ -89,7 +86,6 @@
             link
             type="danger"
             @click="handleDelete(scope.row.id)"
-            v-hasPermi="['system:doc:delete']"
           >
             删除
           </el-button>
@@ -170,7 +166,7 @@ const openForm = (type: string, id?: number) => {
 const openForm = (id?: number) => {
   console.info(id);
   push({
-    path: '/system/luckysheet',//打开在线文档编辑器
+    path: '/system/doc/create',//打开在线文档编辑器
     query: {
       id: id
     }
@@ -207,7 +203,6 @@ const handleExport = async () => {
 
 /** 初始化 **/
 onMounted(() => {
-  console.log('onMounted');
   getList()
 })
 </script>

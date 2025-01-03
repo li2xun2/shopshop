@@ -51,5 +51,13 @@ public interface DocService {
      * @return 在线文档分页
      */
     PageResult<DocDO> getDocPage(DocPageReqVO pageReqVO);
+    
+    /**
+     * 更新申请的状态
+     *
+     * @param id 编号
+     * @param status 结果
+     */
+    void updateDocStatus(Long id, Integer status);
 
 }

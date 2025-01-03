@@ -5,6 +5,7 @@ import java.util.*;
 import java.time.LocalDateTime;
 import com.baomidou.mybatisplus.annotation.*;
 import cn.com.wucheer.yicheng.framework.mybatis.core.dataobject.BaseDO;
+import cn.com.wucheer.yicheng.module.bpm.enums.task.BpmTaskStatusEnum;
 
 /**
  * 在线文档 DO
@@ -86,5 +87,20 @@ public class DocDO extends BaseDO {
      * 所属项目
      */
     private String docproject;
+    
+    /**
+     * 对应的流程编号
+     *
+     * 关联 ProcessInstance 的 id 属性
+     */
+    private String processInstanceId;
+    
+    /**
+     * 审批结果
+     *
+     * 枚举 {@link BpmTaskStatusEnum}
+     * 考虑到简单，所以直接复用了 BpmProcessInstanceStatusEnum 枚举，也可以自己定义一个枚举哈
+     */
+    private Integer status;
 
 }

@@ -43,9 +43,6 @@ const { push, currentRoute } = useRouter() // 路由
 const { delView } = useTagsViewStore() // 视图操作
 const userStore = useUserStore() // 添加这行
 
-
-
-
 const formLoading = ref(false) // 表单的加载中：1）修改时的数据加载；2）提交的按钮禁用
 const formData = ref<{
   id?: number
@@ -105,7 +102,7 @@ const formatCreateTime = computed(() => {
 const parentMethod = () => {
   console.log('关闭本页面，返回列表页')
   delView(unref(currentRoute))
-  push('/system/doc')
+  push('/system/doc/index')//返回列表页后 想要刷新列表的话，取消菜单管理中的页面缓存即可
 }
 
 </script>
