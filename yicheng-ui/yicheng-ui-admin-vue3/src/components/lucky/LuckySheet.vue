@@ -1,5 +1,5 @@
 <template>
-  <div style="top: 0; display: flex; justify-content: space-between; align-items: center">
+  <div v-if="!docInstanceid || docInstanceid == undefined || docInstanceid == ''" style="top: 0; display: flex; justify-content: space-between; align-items: center">
     <div>
       <label for="uploadBtn" class="upload-label">本地上传EXCEL</label>
       <input id="uploadBtn" type="file" @change="loadExcel" accept=".xlsx" class="upload-input" />
@@ -21,7 +21,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, defineProps,defineEmits } from 'vue'
+import { ref, onMounted, defineProps,defineEmits, toRefs } from 'vue'
 import { exportExcel } from './export'
 import LuckyExcel from 'luckyexcel'
 import { DocApi } from '@/api/system/doc'
@@ -34,15 +34,19 @@ const props = defineProps({
   docTitle: {
     type: String,
     default: ''
+  },
+  docContent: {
+    type: String,
+    default: ''
   }
 })
-
-console.log('文档标题:', props.docTitle)
 
 const { push, currentRoute } = useRouter() // 路由
 const { delView } = useTagsViewStore() // 视图操作
 
 const emit = defineEmits(['callParentMethod'])
+
+const docInstanceid = ref('')
 
 const isMaskShow = ref(false)
 const selected = ref('')
@@ -152,6 +156,7 @@ const downloadExcel = () => {
  */
 const saveDocAndClose = async () => {
   try {
+    console.log('saveDocAndClose--',props.docTitle)
     const sheets = window.luckysheet.getAllSheets()
     const _t = props.docTitle
     const userStore = useUserStore()
@@ -188,6 +193,28 @@ onMounted(() => {
     showinfobar: false
   })
 })
+
+const loadData = (_docInstanceid,_data) => {
+  docInstanceid.value = _docInstanceid
+  console.log('docInstanceid',docInstanceid.value)  
+  var sheetData = _data ? JSON.parse(_data) : [];
+  if(sheetData && sheetData.length > 0){
+
+    luckysheet.destroy()
+
+    luckysheet.create({
+      container: 'luckysheet',
+      lang: 'zh', // 设置语言为中文
+      showinfobar: false,
+      data: sheetData, // 使用 props.docContent 初始化表格内容
+    })
+  }
+}
+
+defineExpose({
+  loadData // 暴露 loadData 方法
+})
+
 </script>
 
 <style  scoped>

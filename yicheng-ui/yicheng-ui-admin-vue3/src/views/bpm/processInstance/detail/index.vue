@@ -197,7 +197,6 @@ const getApprovalDetail = async () => {
       taskId: props.taskId
     }
     const data = await ProcessInstanceApi.getApprovalDetail(param)
-    console.info(data);
 
     if (!data) {
       message.error('查询不到审批详情信息！')
@@ -242,8 +241,6 @@ const getApprovalDetail = async () => {
     } else {
       // 注意：data.processDefinition.formCustomViewPath 是组件的全路径，例如说：/crm/contract/detail/index.vue
       BusinessFormComponent.value = registerComponent(data.processDefinition.formCustomViewPath)
-      console.info("111--------");
-      console.info(BusinessFormComponent.value);
     }
 
     // 获取审批节点，显示 Timeline 的数据

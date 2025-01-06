@@ -6,23 +6,15 @@
       v-loading="formLoading"
     >
       <el-row>
-        <el-col :span="12">
-          <el-form-item label="文档标题:" prop="title">
-            <el-input v-model="formData.title" placeholder="请输入文档标题" />
-          </el-form-item>
-        </el-col>
-        <el-col :span="12" style="text-align: right">
-          <span class="span">
-            由【{{formData.createrusername}}】
-          </span>
-          <span class="span">
-            于【{{ formatCreateTime }}】创建
-          </span>
-        </el-col>
-      </el-row>
-      <el-row>
         <el-col :span="24">
-            <LuckySheet  @call-parent-method="parentMethod" v-model="formData.content" prop="content" :doc-title="formData.title"/>
+            <LuckySheet 
+                ref="luckySheetRef" 
+                @call-parent-method="parentMethod" 
+                v-model="formData.content" 
+                prop="content" 
+                :doc-content="formData.content" 
+                :doc-title="formData.title" 
+            />
         </el-col>
       </el-row>
 
@@ -34,6 +26,7 @@
 import { DocApi } from '@/api/system/doc'
 import { useTagsViewStore } from '@/store/modules/tagsView'
 import { useUserStore } from '@/store/modules/user'
+import { fromPairs } from 'lodash-es'
 import { onMounted, computed, ref } from 'vue'
 
 const { t } = useI18n() // 国际化
@@ -44,7 +37,7 @@ const { delView } = useTagsViewStore() // 视图操作
 const userStore = useUserStore() // 添加这行
 
 
-
+const luckySheetRef = ref(null)
 
 const formLoading = ref(false) // 表单的加载中：1）修改时的数据加载；2）提交的按钮禁用
 const formData = ref<{
@@ -54,6 +47,7 @@ const formData = ref<{
   createtime?: Date
   content?: string
   title?: string
+  instanceid?: string
 }>({
   id: undefined,
   createuserid: undefined,
@@ -61,6 +55,7 @@ const formData = ref<{
   createtime: undefined,
   content: undefined,
   title: undefined,
+  instanceid: undefined
 })
 
 // 获取数据
@@ -68,12 +63,11 @@ const getFormData = async () => {
   try {
     var id= params.id || query.id
     formLoading.value = true
-    //const res = await DocApi.getDoc(Number(id))
-    const res = await DocApi.getDoc(id)
-    console.info("res---------");
-    console.info(res);
+    //const res = await DocApi.getDoc(Number(id))//传业务id
+    const res = await DocApi.getDoc(id as string)//传流程id
     formData.value = res
-    console.info(formData.value)
+    formData.value.instanceid = id as string
+    loadLuckySheetData()
   } catch (error) {
     message.error('获取数据失败')
   } finally {
@@ -83,8 +77,6 @@ const getFormData = async () => {
 
 // 页面加载时获取数据
 onMounted(() => {
-  console.info("query---------");
-  console.info(query);
   var id= params.id || query.id
   console.info("ID---------");
   console.info(id);
@@ -112,6 +104,10 @@ const parentMethod = () => {
   console.log('关闭本页面，返回列表页')
   delView(unref(currentRoute))
   push('/system/doc')//返回列表页后 想要刷新列表的话，取消菜单管理中的页面缓存即可
+}
+
+  const loadLuckySheetData = () => {
+    luckySheetRef.value.loadData(formData.value.instanceid,formData.value.content) // 调用 LuckySheet 的 loadData 方法
 }
 
 </script>
