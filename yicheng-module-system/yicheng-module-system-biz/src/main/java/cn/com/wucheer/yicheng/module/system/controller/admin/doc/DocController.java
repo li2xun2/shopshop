@@ -44,6 +44,13 @@ public class DocController {
     public CommonResult<Long> createDoc(@Valid @RequestBody DocSaveReqVO createReqVO) {
         return success(docService.createDoc(createReqVO));
     }
+    
+    @PostMapping("/submmit")
+    @Operation(summary = "保存并提交在线文档")
+    @PreAuthorize("@ss.hasPermission('system:doc:create')")
+    public CommonResult<Long> submmitDoc(@Valid @RequestBody DocSaveReqVO createReqVO) {
+    	return success(docService.submmitDoc(createReqVO));
+    }
 
     @PutMapping("/update")
     @Operation(summary = "更新在线文档")

@@ -587,17 +587,28 @@ public class BpmProcessInstanceServiceImpl implements BpmProcessInstanceService 
         if (variables == null) {
             variables = new HashMap<>();
         }
-        FlowableUtils.filterProcessInstanceFormVariable(variables); // 过滤一下，避免 ProcessInstance 系统级的变量被占用
+        
+        //暂时取消过滤--需要根据是否设置了PROCESS_INSTANCE_VARIABLE_STATUS 来控制 流程状态 -- add by kanen 20250106
+//        FlowableUtils.filterProcessInstanceFormVariable(variables); // 过滤一下，避免 ProcessInstance 系统级的变量被占用
+        
         variables.put(BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_START_USER_ID, userId); // 设置流程变量，发起人 ID
-        variables.put(BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_STATUS, // 流程实例状态：审批中
-                BpmProcessInstanceStatusEnum.RUNNING.getStatus());
+        
+        //业务上没有设置流程状态时，默认为审批中-- add by kanen 20250106
+        if(!variables.containsKey(BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_STATUS)) {
+          variables.put(BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_STATUS, // 流程实例状态：审批中 
+          BpmProcessInstanceStatusEnum.RUNNING.getStatus());
+        }
+
         if (CollUtil.isNotEmpty(startUserSelectAssignees)) {
             variables.put(BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_START_USER_SELECT_ASSIGNEES, startUserSelectAssignees);
         }
+        
+        String instance_doc_name = variables.containsKey("instance_doc_name") ? variables.get("instance_doc_name").toString():"";
+        
         ProcessInstance instance = runtimeService.createProcessInstanceBuilder()
                 .processDefinitionId(definition.getId())
                 .businessKey(businessKey)
-                .name(definition.getName().trim())
+                .name(definition.getName().trim()+instance_doc_name)
                 .variables(variables)
                 .start();
         return instance.getId();

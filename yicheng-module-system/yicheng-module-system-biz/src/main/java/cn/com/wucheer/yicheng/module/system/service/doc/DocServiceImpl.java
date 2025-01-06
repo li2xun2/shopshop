@@ -13,6 +13,8 @@ import cn.com.wucheer.yicheng.framework.common.pojo.PageResult;
 import cn.com.wucheer.yicheng.framework.common.util.object.BeanUtils;
 import cn.com.wucheer.yicheng.module.bpm.api.task.BpmProcessInstanceApi;
 import cn.com.wucheer.yicheng.module.bpm.api.task.dto.BpmProcessInstanceCreateReqDTO;
+import cn.com.wucheer.yicheng.module.bpm.enums.task.BpmProcessInstanceStatusEnum;
+import cn.com.wucheer.yicheng.module.bpm.framework.flowable.core.enums.BpmnVariableConstants;
 import cn.com.wucheer.yicheng.module.system.controller.admin.doc.vo.DocPageReqVO;
 import cn.com.wucheer.yicheng.module.system.controller.admin.doc.vo.DocSaveReqVO;
 import cn.com.wucheer.yicheng.module.system.dal.dataobject.doc.DocDO;
@@ -30,8 +32,10 @@ public class DocServiceImpl implements DocService {
 	
 	/**
      * 在线文档对应的流程定义 KEY
+     * B1-
+     * B2-
      */
-    public static final String PROCESS_KEY = "B1";
+    public static final String PROCESS_KEY = "B2";
 
     @Resource
     private DocMapper docMapper;
@@ -48,6 +52,39 @@ public class DocServiceImpl implements DocService {
         
         // 发起 BPM 流程
         Map<String, Object> processInstanceVariables = new HashMap<>();
+        processInstanceVariables.put(BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_STATUS, // 流程实例状态:未开始
+                BpmProcessInstanceStatusEnum.NOT_START.getStatus());
+        
+        processInstanceVariables.put("instance_doc_name", doc.getTitle());
+        System.out.println("保存文档");
+        System.out.println(processInstanceVariables.toString());
+        
+        String processInstanceId = processInstanceApi.createProcessInstance(createReqVO.getCreateuserid(),
+                new BpmProcessInstanceCreateReqDTO().setProcessDefinitionKey(PROCESS_KEY)
+                        .setVariables(processInstanceVariables).setBusinessKey(String.valueOf(doc.getId()))
+                        );
+
+        // 将工作流的编号，更新到 OA 请假单中
+        docMapper.updateById(new DocDO().setId(doc.getId()).setProcessInstanceId(processInstanceId));
+        // 返回
+        return doc.getId();
+    }
+    
+    @Override
+    public Long submmitDoc(DocSaveReqVO createReqVO) {
+        // 插入
+        DocDO doc = BeanUtils.toBean(createReqVO, DocDO.class);
+        docMapper.insert(doc);
+        
+        
+        // 发起 BPM 流程
+        Map<String, Object> processInstanceVariables = new HashMap<>();
+        processInstanceVariables.put(BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_STATUS, // 流程实例状态:未开始
+                BpmProcessInstanceStatusEnum.RUNNING.getStatus());
+        processInstanceVariables.put("instance_doc_name", doc.getTitle());
+        System.out.println("提交文档");
+        System.out.println(processInstanceVariables.toString());
+        
         String processInstanceId = processInstanceApi.createProcessInstance(createReqVO.getCreateuserid(),
                 new BpmProcessInstanceCreateReqDTO().setProcessDefinitionKey(PROCESS_KEY)
                         .setVariables(processInstanceVariables).setBusinessKey(String.valueOf(doc.getId()))

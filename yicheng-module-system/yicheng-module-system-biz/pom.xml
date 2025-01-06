@@ -49,6 +49,12 @@
             <artifactId>yicheng-module-bpm-api</artifactId>
             <version>${revision}</version>
         </dependency>
+        
+        <dependency>
+            <groupId>cn.com.wucheer</groupId>
+            <artifactId>yicheng-module-bpm-biz</artifactId>
+            <version>${revision}</version>
+        </dependency>
 
         <!-- Web 相关 -->
         <dependency>

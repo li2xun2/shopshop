@@ -21,6 +21,15 @@ public interface DocService {
      * @return 编号
      */
     Long createDoc(@Valid DocSaveReqVO createReqVO);
+    
+    /**
+     * 保存并提交在线文档
+     *
+     * @param createReqVO 创建信息
+     * @return 编号
+     */
+    Long submmitDoc(@Valid DocSaveReqVO createReqVO);
+
 
     /**
      * 更新在线文档
