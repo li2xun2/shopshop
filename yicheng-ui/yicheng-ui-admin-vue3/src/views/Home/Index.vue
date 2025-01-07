@@ -13,14 +13,15 @@
                   {{ t('workplace.welcome') }} {{ username }} {{ t('workplace.happyDay') }}
                 </div>
                 <div class="mt-10px text-14px text-gray-500">
-                  {{ t('workplace.toady') }}，20℃ - 32℃！
+                  <div>{{ currentDate }} {{ currentWeekday }} {{ lunarDate }}</div>
                 </div>
               </div>
             </div>
           </el-col>
           <el-col :xl="12" :lg="12" :md="12" :sm="24" :xs="24">
             <div class="h-70px flex items-center justify-end lt-sm:mt-10px">
-              <div class="px-8px text-right">
+
+              <div v-if="false" class="px-8px text-right">
                 <div class="mb-16px text-14px text-gray-400">{{ t('workplace.project') }}</div>
                 <CountTo
                   class="text-20px"
@@ -29,18 +30,21 @@
                   :duration="2600"
                 />
               </div>
+
               <el-divider direction="vertical" />
               <div class="px-8px text-right">
-                <div class="mb-16px text-14px text-gray-400">{{ t('workplace.toDo') }}</div>
+                <div class="mb-16px text-14px text-gray-400">待办</div>
                 <CountTo
                   class="text-20px"
+                  :class="{ 'text-red-500 cursor-pointer': totalSate.todo > 0 }"
                   :start-val="0"
                   :end-val="totalSate.todo"
                   :duration="2600"
+                  @click="totalSate.todo > 0 ? $router.push('/task/todo') : null"
                 />
               </div>
               <el-divider direction="vertical" border-style="dashed" />
-              <div class="px-8px text-right">
+              <div v-if="false"  class="px-8px text-right">
                 <div class="mb-16px text-14px text-gray-400">{{ t('workplace.access') }}</div>
                 <CountTo
                   class="text-20px"
@@ -61,7 +65,7 @@
       <el-card shadow="never">
         <template #header>
           <div class="h-3 flex justify-between">
-            <span>{{ t('workplace.project') }}</span>
+            <span>悟诚自研产品</span>
             <el-link
               type="primary"
               :underline="false"
@@ -133,7 +137,7 @@
             <el-col v-for="item in shortcut" :key="`team-${item.name}`" :span="8" class="mb-8px">
               <div class="flex items-center">
                 <Icon :icon="item.icon" class="mr-8px" />
-                <el-link type="default" :underline="false" @click="setWatermark(item.name)">
+                <el-link type="default" :underline="false" :href="`${item.url}`" target="_blank">
                   {{ item.name }}
                 </el-link>
               </div>
@@ -176,11 +180,16 @@
 import { set } from 'lodash-es'
 import { EChartsOption } from 'echarts'
 import { formatTime } from '@/utils'
+import { ref } from 'vue'
 
 import { useUserStore } from '@/store/modules/user'
 import { useWatermark } from '@/hooks/web/useWatermark'
 import type { WorkplaceTotal, Project, Notice, Shortcut } from './types'
 import { pieOptions, barOptions } from './echarts-data'
+
+import * as TaskApi from '@/api/bpm/task'
+
+import { getLunar } from "chinese-lunar-calendar";
 
 defineOptions({ name: 'Home' })
 
@@ -204,6 +213,18 @@ const getCount = async () => {
     access: 2340,
     todo: 10
   }
+
+  const queryTodoParams = reactive({
+    pageNo: 1,
+    pageSize: 10,
+    name: '',
+    category: undefined,
+    createTime: []
+  })
+
+  const toDodata = await TaskApi.getTaskTodoPage(queryTodoParams)
+  data.todo = toDodata.total
+  
   totalSate = Object.assign(totalSate, data)
 }
 
@@ -212,47 +233,48 @@ let projects = reactive<Project[]>([])
 const getProject = async () => {
   const data = [
     {
-      name: '普康MES',
+      name: 'MES',
       icon: 'akar-icons:github-fill',
-      message: 'https://github.com/YunaiV/ruoyi-vue-pro',
-      personal: 'Spring Boot 单体架构',
+      message: '车间管理、生产管理、质量管理、条码管理、设备管理、成本管理、绩效管理（报工）、报表分析',
+      personal: '轻量化车间管理',
       time: new Date()
     },
     {
-      name: '美新MES',
+      name: '易程低代码平台',
       icon: 'logos:vue',
-      message: 'https://github.com/yichengcode/yicheng-ui-admin-vue3',
-      personal: 'Vue3 + element-plus',
-      time: new Date()
-    },
-    {
-      name: '新胜MES',
-      icon: 'logos:vue',
-      message: 'https://github.com/yichengcode/yicheng-ui-admin-vben',
-      personal: 'Vue3 + vben(antd)',
-      time: new Date()
-    },
-    {
-      name: '干部管理系统',
-      icon: 'akar-icons:github',
-      message: 'https://github.com/YunaiV/yicheng-cloud',
-      personal: 'Spring Cloud 微服务架构',
-      time: new Date()
-    },
-    {
-      name: 'AI智库',
-      icon: 'logos:vue',
-      message: 'https://github.com/yichengcode/yicheng-ui-admin-uniapp',
-      personal: 'Vue3 + uniapp',
+      message: '后台管理、移动端管理、数据大屏、报表分析、BPM工作流、系统集成底座',
+      personal: '低代码开发平台',
       time: new Date()
     },
     {
       name: 'PMO系统',
       icon: 'logos:vue',
-      message: 'https://github.com/yichengcode/yicheng-ui-admin-vue2',
-      personal: 'Vue2 + element-ui',
+      message: '项目管理、项目进度、项目成本、项目风险、项目质量、项目文档、绩效考评',
+      personal: '项目管理系统',
+      time: new Date()
+    },
+    {
+      name: '会计档案&电子票夹',
+      icon: 'logos:vue',
+      message: '一键归档、电子档案、档案管理、档案查询、档案借阅、电子票夹',
+      personal: '会计领域的档案管理平台',
+      time: new Date()
+    },
+    {
+      name: '报表及大屏',
+      icon: 'akar-icons:github',
+      message: '数据大屏、报表分析、数据可视化',
+      personal: '数据分析平台',
+      time: new Date()
+    },
+    {
+      name: 'AI智库',
+      icon: 'logos:vue',
+      message: '企业级知识管理、AI问答',
+      personal: '企业级知识管理平台',
       time: new Date()
     }
+    
   ]
   projects = Object.assign(projects, data)
 }
@@ -272,18 +294,6 @@ const getNotice = async () => {
       type: '公告',
       keys: ['公告', 'Boot', 'Cloud'],
       date: new Date()
-    },
-    {
-      title: '全部开源，个人与企业可 100% 直接使用，无需授权',
-      type: '通知',
-      keys: ['通知', '无需授权'],
-      date: new Date()
-    },
-    {
-      title: '国内使用最广泛的快速开发平台，超 300+ 人贡献',
-      type: '公告',
-      keys: ['公告', '最广泛'],
-      date: new Date()
     }
   ]
   notice = Object.assign(notice, data)
@@ -297,32 +307,32 @@ const getShortcut = async () => {
     {
       name: 'PMO系统',
       icon: 'akar-icons:github-fill',
-      url: 'github.io'
+      url: 'http://pmo.ngrok.wucheer.com.cn/'
     },
     {
       name: '增宇CRM',
       icon: 'logos:vue',
-      url: 'vuejs.org'
+      url: 'http://bdawbt001.gnway.org:8000/'
     },
     {
       name: '电子票夹',
       icon: 'vscode-icons:file-type-vite',
-      url: 'https://vitejs.dev/'
+      url: 'http://invoice.ngrok.wucheer.com.cn/'
     },
     {
       name: '悟诚知识库',
       icon: 'logos:angular-icon',
-      url: 'github.io'
+      url: 'http://zsk.ngrok.wucheer.com.cn/'
     },
     {
       name: '用友IKM',
       icon: 'logos:react',
-      url: 'github.io'
+      url: 'https://ikm.yonyou.com/'
     },
     {
       name: 'TAPD',
       icon: 'logos:webpack',
-      url: 'github.io'
+      url: 'https://www.tapd.cn/'
     }
   ]
   shortcut = Object.assign(shortcut, data)
@@ -389,4 +399,29 @@ const getAllApi = async () => {
 }
 
 getAllApi()
+
+const currentDate = ref('')
+const currentWeekday = ref('')
+const lunarDate = ref('')
+
+// 计算当前日期、星期和阴历日期
+const updateDateInfo = () => {
+  const now = new Date()
+  currentDate.value = now.toLocaleDateString() // 获取当前日期
+  currentWeekday.value = now.toLocaleString('zh-CN', { weekday: 'long' }) // 获取当前星期
+  lunarDate.value = getLunarDate(now) // 获取阴历日期
+}
+
+// 获取阴历日期的函数（示例，具体实现可能需要根据实际需求调整）
+const getLunarDate = (date) => {
+  // 初始化日历
+  const curYear = date.getFullYear(); // 当前年份
+  const curMonth = date.getMonth() + 1; // 当前月份
+  const curDay = date.getDate(); // 当前日期
+ 
+  const lunarDate1 = getLunar(curYear, curMonth, curDay);
+  return lunarDate1.lunarYear +'（'+lunarDate1.zodiac+'年）'+ lunarDate1.dateStr;
+}
+// 在组件加载时更新日期信息
+updateDateInfo()
 </script>
