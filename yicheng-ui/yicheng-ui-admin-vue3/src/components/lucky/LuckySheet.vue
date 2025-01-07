@@ -1,5 +1,7 @@
 <template>
-  <div v-if="!docInstanceid || docInstanceid == undefined || docInstanceid == ''" style="top: 0; display: flex; justify-content: space-between; align-items: center">
+  <div
+v-if="!docInstanceid || docInstanceid == undefined || docInstanceid == ''" 
+  style="top: 0; margin-bottom:10px; display: flex; justify-content: space-between; align-items: center">
     <div>
       <label for="uploadBtn" class="upload-label">本地上传EXCEL</label>
       <input id="uploadBtn" type="file" @change="loadExcel" accept=".xlsx" class="upload-input" />
@@ -14,9 +16,10 @@
     <div>
       <button @click="downloadExcel" class="upload-label">导出EXCEL</button>
       <button type="button" @click="saveDocAndClose" class="upload-label" style="margin-left:10px;">保存</button>
+      <button type="button" @click="submmitDocAndClose" class="upload-label" style="margin-left:10px;">保存并提交</button>
     </div>
   </div>
-  <div id="luckysheet"></div>
+  <div id="luckysheet" style="height: 450px;"></div>
   <div v-show="isMaskShow" id="tip">下载中...</div>
 </template>
 
@@ -140,7 +143,7 @@ const selectExcel = (evt) => {
       showinfobar: false,
       data: exportJson.sheets,
       title: exportJson.info.name,
-      userInfo: exportJson.info.name.creator
+      userInfo: exportJson.info.name.creator,
     })
   })
 }
@@ -156,16 +159,15 @@ const downloadExcel = () => {
  */
 const saveDocAndClose = async () => {
   try {
-    console.log('saveDocAndClose--',props.docTitle)
     const sheets = window.luckysheet.getAllSheets()
     const _t = props.docTitle
     const userStore = useUserStore()
     const docData = {
-      title: _t || '新建文档',
+      title: '-'+userStore.user.nickname+'-'+getCurrentDateTime(),
       content: JSON.stringify(sheets),
       createrusername: userStore.user.nickname,
       createuserid: userStore.user.id,
-      createtime: new Date()
+      createtime: new Date().toISOString()
     }
     const response = await DocApi.createDoc(docData);
     console.log('response', response)
@@ -180,8 +182,49 @@ const saveDocAndClose = async () => {
   }
 }
 
+function getCurrentDateTime() {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = (now.getMonth() + 1).toString().padStart(2, '0');
+    const day = now.getDate().toString().padStart(2, '0');
+    const hours = now.getHours().toString().padStart(2, '0');
+    const minutes = now.getMinutes().toString().padStart(2, '0');
+    const seconds = now.getSeconds().toString().padStart(2, '0');
+    //return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+    return `${year}-${month}-${day}`;
+}
+
+/**
+ * 保存并提交文档
+ */
+const submmitDocAndClose = async () => {
+  try {
+    const sheets = window.luckysheet.getAllSheets()
+    const _t = props.docTitle
+    const userStore = useUserStore()
+    const docData = {
+      title: '-'+userStore.user.nickname+'-'+getCurrentDateTime(),
+      content: JSON.stringify(sheets),
+      createrusername: userStore.user.nickname,
+      createuserid: userStore.user.id,
+      createtime: new Date()
+    }
+    const response = await DocApi.submmitDoc(docData);
+    console.log('response', response)
+    if (response || response>0) {
+      ElMessage.success('保存并提交成功')
+    }
+    // 关闭当前页签
+    close()
+  } catch (error) {
+    console.error('保存并提交文档失败:', error)
+    ElMessage.error('保存并提交失败')
+  }
+}
+
 /** 关闭按钮 */
 const close = () => {
+  window.luckysheet.destroy()
   emit('callParentMethod')
 }
 

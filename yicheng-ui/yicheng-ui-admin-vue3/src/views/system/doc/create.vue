@@ -6,21 +6,6 @@
       v-loading="formLoading"
     >
       <el-row>
-        <el-col :span="12">
-          <el-form-item label="文档标题:" prop="title">
-            <el-input v-model="formData.title" placeholder="请输入文档标题" />
-          </el-form-item>
-        </el-col>
-        <el-col :span="12" style="text-align: right">
-          <span class="span">
-            由【{{formData.createrusername}}】
-          </span>
-          <span class="span">
-            于【{{ formatCreateTime }}】创建
-          </span>
-        </el-col>
-      </el-row>
-      <el-row>
         <el-col :span="24">
             <LuckySheet  @call-parent-method="parentMethod" v-model="formData.content" prop="content" :doc-title="formData.title"/>
         </el-col>
@@ -102,7 +87,7 @@ const formatCreateTime = computed(() => {
 const parentMethod = () => {
   console.log('关闭本页面，返回列表页')
   delView(unref(currentRoute))
-  push('/system/doc/index')//返回列表页后 想要刷新列表的话，取消菜单管理中的页面缓存即可
+  push('/task/my')//返回列表页后 想要刷新列表的话，取消菜单管理中的页面缓存即可
 }
 
 </script>

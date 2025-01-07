@@ -31,6 +31,11 @@ export const DocApi = {
     return await request.post({ url: `/system/doc/create`, data })
   },
 
+   // 提交在线文档
+   submmitDoc: async (data: DocVO) => {
+    return await request.post({ url: `/system/doc/submmit`, data })
+  },
+
   // 修改在线文档
   updateDoc: async (data: DocVO) => {
     return await request.put({ url: `/system/doc/update`, data })
