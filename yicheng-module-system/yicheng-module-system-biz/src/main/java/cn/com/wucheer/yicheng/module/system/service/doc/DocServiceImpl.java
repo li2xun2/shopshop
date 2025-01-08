@@ -72,14 +72,21 @@ public class DocServiceImpl implements DocService {
     
     @Override
     public Long submmitDoc(DocSaveReqVO createReqVO) {
-        // 插入
-        DocDO doc = BeanUtils.toBean(createReqVO, DocDO.class);
-        docMapper.insert(doc);
-        
+    	
+    	DocDO doc = null;
+    	if (createReqVO.getId() == null) {
+    		 // 插入
+            doc = BeanUtils.toBean(createReqVO, DocDO.class);
+            docMapper.insert(doc);
+    	}else {
+    		doc = BeanUtils.toBean(createReqVO, DocDO.class);
+    		docMapper.updateById(doc);
+    	}
+    	
         
         // 发起 BPM 流程
         Map<String, Object> processInstanceVariables = new HashMap<>();
-        processInstanceVariables.put(BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_STATUS, // 流程实例状态:未开始
+        processInstanceVariables.put(BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_STATUS, // 流程实例状态:运行中
                 BpmProcessInstanceStatusEnum.RUNNING.getStatus());
         processInstanceVariables.put("instance_doc_name", doc.getTitle());
         System.out.println("提交文档");

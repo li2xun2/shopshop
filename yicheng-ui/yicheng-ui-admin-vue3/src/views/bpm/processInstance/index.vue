@@ -173,14 +173,27 @@
       -->
       <el-table-column label="操作" align="center" fixed="right" width="180">
         <template #default="scope">
+
           <el-button
             link
             type="primary"
+            v-if="scope.row.status === -1"
+            v-hasPermi="['bpm:process-instance:cancel']"
+            @click="handleEdit(scope.row.id)"
+          >
+            修改
+          </el-button>
+
+          <el-button
+            link
+            type="primary"
+            v-if="scope.row.status != -1"
             v-hasPermi="['bpm:process-instance:cancel']"
             @click="handleDetail(scope.row)"
           >
             详情
           </el-button>
+
           <el-button
             link
             type="primary"
@@ -190,8 +203,16 @@
           >
             取消
           </el-button>
-          <el-button link type="primary" v-else @click="handleCreate(scope.row)">
+          
+          <el-button link type="primary" v-if="scope.row.status != 1 && scope.row.status != -1" @click="handleCreate(scope.row)">
             重新发起
+          </el-button>
+          <!-- TODO ：普通用户：流程状态为 未开始 和 已取消的 可以删除；管理员：全部都可以删除 -->
+          <el-button
+link type="primary" 
+             v-if="scope.row.status === -1 || scope.row.status === 4 || isAdmin" 
+             @click="handleDelete(scope.row)">
+            删除
           </el-button>
         </template>
       </el-table-column>
@@ -214,12 +235,16 @@ import * as ProcessInstanceApi from '@/api/bpm/processInstance'
 import { CategoryApi, CategoryVO } from '@/api/bpm/category'
 import { ProcessInstanceVO } from '@/api/bpm/processInstance'
 import * as DefinitionApi from '@/api/bpm/definition'
+import { useUserStore } from '@/store/modules/user'
 
 defineOptions({ name: 'BpmProcessInstanceMy' })
 
 const router = useRouter() // 路由
 const message = useMessage() // 消息弹窗
 const { t } = useI18n() // 国际化
+const userStore = useUserStore() // 添加这行
+const isAdmin = userStore.getRoles.includes('super_admin');//是否为超级管理员
+
 
 const loading = ref(true) // 列表的加载中
 const total = ref(0) // 列表的总页数
@@ -281,6 +306,7 @@ const handleCreate = async (row?: ProcessInstanceVO) => {
   })
 }
 
+
 /** 查看详情 */
 const handleDetail = (row: ProcessInstanceVO) => {
   router.push({
@@ -289,6 +315,30 @@ const handleDetail = (row: ProcessInstanceVO) => {
       id: row.id//如果是流程表单传实例id，如果是业务表单传单据id
     }
   })
+}
+
+/** 修改 */
+const handleEdit = (id) => {
+  router.push({
+    path: '/system/doc/create',
+    query: { id: id }
+  })
+}
+
+/** 删除 */
+const handleDelete = async (row: ProcessInstanceVO) => {
+  // 二次确认
+  const { value } = await ElMessageBox.prompt('请输入删除原因', '删除流程', {
+    confirmButtonText: t('common.ok'),
+    cancelButtonText: t('common.cancel'),
+    inputPattern: /^[\s\S]*.*\S[\s\S]*$/, // 判断非空，且非空格
+    inputErrorMessage: '删除原因不能为空'
+  })
+  // 删除
+  await ProcessInstanceApi.deleteProcessInstanceByStartUser(row.id, value)
+  message.success('删除成功')
+  // 刷新列表
+  await getList()
 }
 
 /** 取消按钮操作 */

@@ -38,7 +38,7 @@ public class DocDO extends BaseDO {
     /**
      * 创建时间
      */
-    private LocalDateTime createtime;
+    private LocalDateTime createTime;
     /**
      * 文档内容
      */

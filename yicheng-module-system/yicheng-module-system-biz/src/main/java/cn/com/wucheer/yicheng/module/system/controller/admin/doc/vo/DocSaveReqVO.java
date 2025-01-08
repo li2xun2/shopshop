@@ -24,7 +24,7 @@ public class DocSaveReqVO {
 
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotNull(message = "创建时间不能为空")
-    private LocalDateTime createtime;
+    private LocalDateTime createTime;
 
     @Schema(description = "文档内容")
     private String content;
@@ -38,5 +38,8 @@ public class DocSaveReqVO {
     
     @Schema(description = "状态", example = "1")
     private Integer status; // 参见 BpmProcessInstanceResultEnum 枚举
+    
+    @Schema(description = "流程编号", example = "1")
+    private String processInstanceId;
 
 }

@@ -71,6 +71,14 @@ export const cancelProcessInstanceByStartUser = async (id: number, reason: strin
   return await request.delete({ url: '/bpm/process-instance/cancel-by-start-user', data: data })
 }
 
+export const deleteProcessInstanceByStartUser = async (id: number, reason: string) => {
+  const data = {
+    id: id,
+    reason: reason
+  }
+  return await request.delete({ url: '/bpm/process-instance/delete-by-start-user', data: data })
+}
+
 export const cancelProcessInstanceByAdmin = async (id: number, reason: string) => {
   const data = {
     id: id,

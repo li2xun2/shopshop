@@ -145,6 +145,15 @@ public class BpmProcessInstanceController {
         processInstanceService.cancelProcessInstanceByStartUser(getLoginUserId(), cancelReqVO);
         return success(true);
     }
+    
+    @DeleteMapping("/delete-by-start-user")
+    @Operation(summary = "用户删除流程实例", description = "删除发起的流程")
+    @PreAuthorize("@ss.hasPermission('bpm:process-instance:cancel')")
+    public CommonResult<Boolean> deleteProcessInstanceByStartUser(
+            @Valid @RequestBody BpmProcessInstanceCancelReqVO cancelReqVO) {
+        processInstanceService.deleteProcessInstanceByStartUser(getLoginUserId(), cancelReqVO);
+        return success(true);
+    }
 
     @DeleteMapping("/cancel-by-admin")
     @Operation(summary = "管理员取消流程实例", description = "管理员撤回流程")

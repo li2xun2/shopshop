@@ -20,7 +20,7 @@ public class DocPageReqVO extends PageParam {
 
     @Schema(description = "创建时间")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
-    private LocalDateTime[] createtime;
+    private LocalDateTime[] createTime;
 
     @Schema(description = "标题")
     private String title;

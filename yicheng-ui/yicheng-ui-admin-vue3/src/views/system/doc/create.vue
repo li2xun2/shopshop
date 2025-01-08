@@ -7,7 +7,10 @@
     >
       <el-row>
         <el-col :span="24">
-            <LuckySheet  @call-parent-method="parentMethod" v-model="formData.content" prop="content" :doc-title="formData.title"/>
+            <LuckySheet
+            ref="luckySheetRef" 
+@call-parent-method="parentMethod"
+            :doc-title="formData.title" :doc-id="formData.id" />
         </el-col>
       </el-row>
 
@@ -20,6 +23,9 @@ import { DocApi } from '@/api/system/doc'
 import { useTagsViewStore } from '@/store/modules/tagsView'
 import { useUserStore } from '@/store/modules/user'
 import { onMounted, computed, ref } from 'vue'
+
+const luckySheetRef = ref(null)
+
 
 const { t } = useI18n() // 国际化
 const message = useMessage() // 消息
@@ -36,6 +42,7 @@ const formData = ref<{
   createtime?: Date
   content?: string
   title?: string
+  instanceid?: string
 }>({
   id: undefined,
   createuserid: undefined,
@@ -43,21 +50,33 @@ const formData = ref<{
   createtime: undefined,
   content: undefined,
   title: undefined,
+  instanceid: undefined
 })
 
-// 获取数据
+// 获取数据--编辑文档
 const getFormData = async () => {
   try {
     formLoading.value = true
+    console.info("编辑文档") 
     console.info(query.id) 
-    const res = await DocApi.getDoc(Number(query.id))
+    var id = query.id
+    //const res = await DocApi.getDoc(Number(id))//传业务id
+    const res = await DocApi.getDoc(id as string)//传流程id
     formData.value = res
+    formData.value.instanceid = id as string
     console.info(formData.value)
+
+    loadLuckySheetData()
   } catch (error) {
     message.error('获取数据失败')
   } finally {
     formLoading.value = false
   }
+}
+
+const loadLuckySheetData = () => {
+    console.info("编辑文档") 
+    luckySheetRef.value.loadData('2',formData.value.instanceid,formData.value.content) // 调用 LuckySheet 的 loadData 方法
 }
 
 // 页面加载时获取数据

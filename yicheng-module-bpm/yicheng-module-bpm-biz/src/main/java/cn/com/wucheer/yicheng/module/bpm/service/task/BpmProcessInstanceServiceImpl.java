@@ -118,6 +118,7 @@ public class BpmProcessInstanceServiceImpl implements BpmProcessInstanceService 
                 .processInstanceId(id)
                 .singleResult();
     }
+   
 
     @Override
     public List<ProcessInstance> getProcessInstances(Set<String> ids) {
@@ -653,6 +654,34 @@ public class BpmProcessInstanceServiceImpl implements BpmProcessInstanceService 
         updateProcessInstanceCancel(cancelReqVO.getId(),
                 BpmReasonEnum.CANCEL_PROCESS_INSTANCE_BY_START_USER.format(cancelReqVO.getReason()));
     }
+    
+    @Override
+    public void deleteProcessInstanceByStartUser(Long userId, @Valid BpmProcessInstanceCancelReqVO cancelReqVO) {
+        // 1.1 校验流程实例存在
+        ProcessInstance instance = getProcessInstance(cancelReqVO.getId());
+        
+        HistoricProcessInstance hisInstance = getHistoricProcessInstance(cancelReqVO.getId());
+        
+        if (instance == null && hisInstance == null) {
+            throw exception(PROCESS_INSTANCE_DELETE_FAIL_NOT_EXISTS);
+        }
+        
+        String instanceUserID = null;
+        if (instance != null) {
+        	instanceUserID = instance.getStartUserId();
+        }else {
+        	instanceUserID = hisInstance.getStartUserId();
+        }
+        
+        // 1.2 只能删除自己的
+        if (!Objects.equals(instanceUserID, String.valueOf(userId))) {
+            throw exception(PROCESS_INSTANCE_DELETE_FAIL_NOT_SELF);
+        }
+
+        // 2. 删除流程
+        updateProcessInstanceDelete(cancelReqVO.getId(),
+                BpmReasonEnum.DELETE_PROCESS_INSTANCE_BY_START_USER.format(cancelReqVO.getReason()));
+    }
 
     @Override
     public void cancelProcessInstanceByAdmin(Long userId, BpmProcessInstanceCancelReqVO cancelReqVO) {
@@ -668,6 +697,7 @@ public class BpmProcessInstanceServiceImpl implements BpmProcessInstanceService 
                 BpmReasonEnum.CANCEL_PROCESS_INSTANCE_BY_ADMIN.format(user.getNickname(), cancelReqVO.getReason()));
     }
 
+    //取消示例
     private void updateProcessInstanceCancel(String id, String reason) {
         // 1. 更新流程实例 status
         runtimeService.setVariable(id, BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_STATUS,
@@ -676,6 +706,19 @@ public class BpmProcessInstanceServiceImpl implements BpmProcessInstanceService 
 
         // 2. 结束流程
         taskService.moveTaskToEnd(id);
+    }
+    
+    //删除示例
+    private void updateProcessInstanceDelete(String id, String reason) {
+        // 1. 结束流程实例 status
+    	ProcessInstance instance = getProcessInstance(id);
+    	if(instance != null) {
+    		runtimeService.deleteProcessInstance(id, reason);
+    	}
+        
+        // 2.删除特定流程实例的历史记录
+        historyService.deleteHistoricProcessInstance(id);
+
     }
 
     @Override

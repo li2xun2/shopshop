@@ -40,21 +40,21 @@ public class DocController {
 
     @PostMapping("/create")
     @Operation(summary = "创建在线文档")
-    @PreAuthorize("@ss.hasPermission('system:doc:create')")
+//    @PreAuthorize("@ss.hasPermission('system:doc:create')")
     public CommonResult<Long> createDoc(@Valid @RequestBody DocSaveReqVO createReqVO) {
         return success(docService.createDoc(createReqVO));
     }
     
     @PostMapping("/submmit")
     @Operation(summary = "保存并提交在线文档")
-    @PreAuthorize("@ss.hasPermission('system:doc:create')")
+//    @PreAuthorize("@ss.hasPermission('system:doc:create')")
     public CommonResult<Long> submmitDoc(@Valid @RequestBody DocSaveReqVO createReqVO) {
     	return success(docService.submmitDoc(createReqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新在线文档")
-    @PreAuthorize("@ss.hasPermission('system:doc:update')")
+//    @PreAuthorize("@ss.hasPermission('system:doc:update')")
     public CommonResult<Boolean> updateDoc(@Valid @RequestBody DocSaveReqVO updateReqVO) {
         docService.updateDoc(updateReqVO);
         return success(true);
@@ -63,7 +63,7 @@ public class DocController {
     @DeleteMapping("/delete")
     @Operation(summary = "删除在线文档")
     @Parameter(name = "id", description = "编号", required = true)
-    @PreAuthorize("@ss.hasPermission('system:doc:delete')")
+//    @PreAuthorize("@ss.hasPermission('system:doc:delete')")
     public CommonResult<Boolean> deleteDoc(@RequestParam("id") Long id) {
         docService.deleteDoc(id);
         return success(true);
@@ -72,7 +72,7 @@ public class DocController {
     @GetMapping("/get")
     @Operation(summary = "获得在线文档")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
-    @PreAuthorize("@ss.hasPermission('system:doc:query')")
+//    @PreAuthorize("@ss.hasPermission('system:doc:query')")
     public CommonResult<DocRespVO> getDoc(@RequestParam("id") String id) {
 //        DocDO doc = docService.getDoc(id);
         DocDO doc = docService.getDocByIntancesId(id);
@@ -81,7 +81,7 @@ public class DocController {
 
     @GetMapping("/page")
     @Operation(summary = "获得在线文档分页")
-    @PreAuthorize("@ss.hasPermission('system:doc:query')")
+//    @PreAuthorize("@ss.hasPermission('system:doc:query')")
     public CommonResult<PageResult<DocRespVO>> getDocPage(@Valid DocPageReqVO pageReqVO) {
         PageResult<DocDO> pageResult = docService.getDocPage(pageReqVO);
         return success(BeanUtils.toBean(pageResult, DocRespVO.class));
@@ -89,7 +89,7 @@ public class DocController {
 
     @GetMapping("/export-excel")
     @Operation(summary = "导出在线文档 Excel")
-    @PreAuthorize("@ss.hasPermission('system:doc:export')")
+//    @PreAuthorize("@ss.hasPermission('system:doc:export')")
     @ApiAccessLog(operateType = EXPORT)
     public void exportDocExcel(@Valid DocPageReqVO pageReqVO,
               HttpServletResponse response) throws IOException {

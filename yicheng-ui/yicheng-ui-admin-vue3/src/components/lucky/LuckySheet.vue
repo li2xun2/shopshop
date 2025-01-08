@@ -1,6 +1,6 @@
 <template>
   <div
-v-if="!docInstanceid || docInstanceid == undefined || docInstanceid == ''" 
+v-if="fromPage=='1' || fromPage == '2'" 
   style="top: 0; margin-bottom:10px; display: flex; justify-content: space-between; align-items: center">
     <div>
       <label for="uploadBtn" class="upload-label">本地上传EXCEL</label>
@@ -34,6 +34,10 @@ import { useUserStore } from '@/store/modules/user'
 import { ElMessage } from 'element-plus'
 
 const props = defineProps({
+  docId: {
+    type: String,
+    default: ''
+  },
   docTitle: {
     type: String,
     default: ''
@@ -50,6 +54,8 @@ const { delView } = useTagsViewStore() // 视图操作
 const emit = defineEmits(['callParentMethod'])
 
 const docInstanceid = ref('')
+
+const fromPage = ref('1')//1-创建文档，2-编辑文档，3-查看文档
 
 const isMaskShow = ref(false)
 const selected = ref('')
@@ -158,22 +164,38 @@ const downloadExcel = () => {
  * 保存文档
  */
 const saveDocAndClose = async () => {
+  console.info('saveDocAndClose');
+  console.info(props.docId);
+  console.info(docInstanceid.value);
   try {
     const sheets = window.luckysheet.getAllSheets()
     const _t = props.docTitle
     const userStore = useUserStore()
     const docData = {
+      id: props.docId,
       title: '-'+userStore.user.nickname+'-'+getCurrentDateTime(),
       content: JSON.stringify(sheets),
       createrusername: userStore.user.nickname,
       createuserid: userStore.user.id,
-      createtime: new Date().toISOString()
+      createTime: new Date().toISOString(),
+      processInstanceId: docInstanceid.value
     }
-    const response = await DocApi.createDoc(docData);
-    console.log('response', response)
-    if (response || response>0) {
-      ElMessage.success('保存成功')
+
+    console.info(docData.id)
+    if(docData.id && docData.id != ''){
+      const response = await DocApi.updateDoc(docData);
+      console.log('response', response)
+      if (response || response>0) {
+        ElMessage.success('更新成功')
+      }
+    }else{
+      const response = await DocApi.createDoc(docData);
+      console.log('response', response)
+      if (response || response>0) {
+        ElMessage.success('保存成功')
+      }
     }
+   
     // 关闭当前页签
     close()
   } catch (error) {
@@ -203,11 +225,13 @@ const submmitDocAndClose = async () => {
     const _t = props.docTitle
     const userStore = useUserStore()
     const docData = {
+      id: props.docId,
       title: '-'+userStore.user.nickname+'-'+getCurrentDateTime(),
       content: JSON.stringify(sheets),
       createrusername: userStore.user.nickname,
       createuserid: userStore.user.id,
-      createtime: new Date()
+      createTime: new Date(),
+      processInstanceId: docInstanceid.value
     }
     const response = await DocApi.submmitDoc(docData);
     console.log('response', response)
@@ -230,6 +254,7 @@ const close = () => {
 
 // !!! create luckysheet after mounted
 onMounted(() => {
+  luckysheet.destroy()
   luckysheet.create({
     container: 'luckysheet',
     lang: 'zh', // 设置语言为中文
@@ -237,7 +262,8 @@ onMounted(() => {
   })
 })
 
-const loadData = (_docInstanceid,_data) => {
+const loadData = (_fromPage,_docInstanceid,_data) => {
+  fromPage.value = _fromPage
   docInstanceid.value = _docInstanceid
   console.log('docInstanceid',docInstanceid.value)  
   var sheetData = _data ? JSON.parse(_data) : [];

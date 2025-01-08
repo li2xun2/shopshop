@@ -20,7 +20,7 @@ public interface DocMapper extends BaseMapperX<DocDO> {
     default PageResult<DocDO> selectPage(DocPageReqVO reqVO) {
         return selectPage(reqVO, new LambdaQueryWrapperX<DocDO>()
                 .likeIfPresent(DocDO::getCreaterusername, reqVO.getCreaterusername())
-                .betweenIfPresent(DocDO::getCreatetime, reqVO.getCreatetime())
+                .betweenIfPresent(DocDO::getCreateTime, reqVO.getCreateTime())
                 .eqIfPresent(DocDO::getTitle, reqVO.getTitle())
                 .orderByDesc(DocDO::getId));
     }

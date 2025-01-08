@@ -131,6 +131,15 @@ public interface BpmProcessInstanceService {
      * @param cancelReqVO 取消信息
      */
     void cancelProcessInstanceByStartUser(Long userId, @Valid BpmProcessInstanceCancelReqVO cancelReqVO);
+    
+    
+    /**
+     * 发起人删除流程实例
+     *
+     * @param userId      用户编号
+     * @param cancelReqVO 取消信息
+     */
+    void deleteProcessInstanceByStartUser(Long userId, @Valid BpmProcessInstanceCancelReqVO cancelReqVO);
 
     /**
      * 管理员取消流程实例

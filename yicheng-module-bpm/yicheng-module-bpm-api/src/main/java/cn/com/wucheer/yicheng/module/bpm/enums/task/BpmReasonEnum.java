@@ -18,6 +18,9 @@ public enum BpmReasonEnum {
     REJECT_TASK("审批不通过任务，原因：{}"), // 场景：用户审批不通过任务。修改文案时，需要注意 isRejectReason 方法
     CANCEL_PROCESS_INSTANCE_BY_START_USER("用户主动取消流程，原因：{}"), // 场景：用户主动取消流程
     CANCEL_PROCESS_INSTANCE_BY_ADMIN("管理员【{}】取消流程，原因：{}"), // 场景：管理员取消流程
+    
+    DELETE_PROCESS_INSTANCE_BY_START_USER("用户主动删除流程，原因：{}"), // 场景：用户主动取消流程
+    DELETE_PROCESS_INSTANCE_BY_ADMIN("管理员【{}】删除流程，原因：{}"), // 场景：管理员取消流程
 
     // ========== 流程任务的独有原因 ==========
 
