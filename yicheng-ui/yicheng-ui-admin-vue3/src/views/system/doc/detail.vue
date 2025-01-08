@@ -105,9 +105,9 @@ const parentMethod = () => {
   delView(unref(currentRoute))
   push('/system/doc')//返回列表页后 想要刷新列表的话，取消菜单管理中的页面缓存即可
 }
-
-  const loadLuckySheetData = () => {
-    luckySheetRef.value.loadData(formData.value.instanceid,formData.value.content) // 调用 LuckySheet 的 loadData 方法
+const loadLuckySheetData = () => {
+    console.info("查看文档") 
+    luckySheetRef.value.loadData('3',formData.value.instanceid,formData.value.content) // 调用 LuckySheet 的 loadData 方法
 }
 
 </script>
