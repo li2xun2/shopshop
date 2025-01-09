@@ -37,6 +37,9 @@ export default ({command, mode}: ConfigEnv): UserConfig => {
             //     rewrite: (path) => path.replace(new RegExp(`^/admin-api`), ''),
             //   },
             // },
+            fs: {
+                strict: false, // 关闭严格的文件系统访问限制
+              }
         },
         // 项目使用的vite插件。 单独提取到build/vite/plugin中管理
         plugins: createVitePlugins(),

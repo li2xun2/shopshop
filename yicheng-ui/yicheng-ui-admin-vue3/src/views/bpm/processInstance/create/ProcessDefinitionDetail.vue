@@ -143,7 +143,10 @@ const initProcessInfo = async (row: any, formVariables?: any) => {
     // 情况二：业务表单
   } else if (row.formCustomCreatePath) {
     await push({
-      path: row.formCustomCreatePath
+      path: row.formCustomCreatePath,
+      query: {
+        processKey: row.key
+      }
     })
     // 这里暂时无需加载流程图，因为跳出到另外个 Tab；
   }

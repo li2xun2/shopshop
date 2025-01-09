@@ -10,7 +10,7 @@
             <LuckySheet
             ref="luckySheetRef" 
 @call-parent-method="parentMethod"
-            :doc-title="formData.title" :doc-id="formData.id" />
+            :doc-title="formData.title" :doc-id="formData.id" :process-key="formData.processKey" />
         </el-col>
       </el-row>
 
@@ -42,6 +42,7 @@ const formData = ref<{
   createtime?: Date
   content?: string
   title?: string
+  processKey?: string
   instanceid?: string
 }>({
   id: undefined,
@@ -50,15 +51,14 @@ const formData = ref<{
   createtime: undefined,
   content: undefined,
   title: undefined,
-  instanceid: undefined
+  instanceid: undefined,
+  processKey: undefined
 })
 
 // 获取数据--编辑文档
 const getFormData = async () => {
   try {
     formLoading.value = true
-    console.info("编辑文档") 
-    console.info(query.id) 
     var id = query.id
     //const res = await DocApi.getDoc(Number(id))//传业务id
     const res = await DocApi.getDoc(id as string)//传流程id
@@ -81,6 +81,9 @@ const loadLuckySheetData = () => {
 
 // 页面加载时获取数据
 onMounted(() => {
+  console.info("创建文档参数信息：")
+  console.info(query)
+  
   if (query.id) {
     //修改文档
     getFormData()
@@ -89,6 +92,8 @@ onMounted(() => {
     formData.value.createuserid = userStore.user.id
     formData.value.createrusername = userStore.user.nickname
     formData.value.createtime = new Date()
+
+    formData.value.processKey = query.processKey as string
   }
 })
 
@@ -106,7 +111,7 @@ const formatCreateTime = computed(() => {
 const parentMethod = () => {
   console.log('关闭本页面，返回列表页')
   delView(unref(currentRoute))
-  push('/task/my')//返回列表页后 想要刷新列表的话，取消菜单管理中的页面缓存即可
+  push('/my')//返回列表页后 想要刷新列表的话，取消菜单管理中的页面缓存即可
 }
 
 </script>

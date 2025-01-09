@@ -41,5 +41,8 @@ public class DocSaveReqVO {
     
     @Schema(description = "流程编号", example = "1")
     private String processInstanceId;
+    
+    @Schema(description = "流程标识", example = "1")
+    private String processKey;
 
 }

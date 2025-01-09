@@ -6,6 +6,7 @@ import static cn.com.wucheer.yicheng.module.system.enums.ErrorCodeConstants.DOC_
 import java.util.HashMap;
 import java.util.Map;
 
+import org.flowable.engine.RuntimeService;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -30,12 +31,12 @@ import jakarta.annotation.Resource;
 @Validated
 public class DocServiceImpl implements DocService {
 	
-	/**
-     * 在线文档对应的流程定义 KEY
-     * B1-
-     * B2-
-     */
-    public static final String PROCESS_KEY = "B2";
+//	/**
+//     * 在线文档对应的流程定义 KEY
+//     * B1-
+//     * B2-
+//     */
+//    public static final String PROCESS_KEY = "B2";
 
     @Resource
     private DocMapper docMapper;
@@ -43,6 +44,9 @@ public class DocServiceImpl implements DocService {
     @Resource
     private BpmProcessInstanceApi processInstanceApi;
 
+    @Resource
+    private RuntimeService runtimeService;
+    
     @Override
     public Long createDoc(DocSaveReqVO createReqVO) {
         // 插入
@@ -55,12 +59,13 @@ public class DocServiceImpl implements DocService {
         processInstanceVariables.put(BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_STATUS, // 流程实例状态:未开始
                 BpmProcessInstanceStatusEnum.NOT_START.getStatus());
         
-        processInstanceVariables.put("instance_doc_name", doc.getTitle());
+        processInstanceVariables.put("instance_doc_name", doc.getTitle()+"-"+doc.getId());
+        
         System.out.println("保存文档");
         System.out.println(processInstanceVariables.toString());
         
         String processInstanceId = processInstanceApi.createProcessInstance(createReqVO.getCreateuserid(),
-                new BpmProcessInstanceCreateReqDTO().setProcessDefinitionKey(PROCESS_KEY)
+                new BpmProcessInstanceCreateReqDTO().setProcessDefinitionKey(createReqVO.getProcessKey())
                         .setVariables(processInstanceVariables).setBusinessKey(String.valueOf(doc.getId()))
                         );
 
@@ -78,27 +83,34 @@ public class DocServiceImpl implements DocService {
     		 // 插入
             doc = BeanUtils.toBean(createReqVO, DocDO.class);
             docMapper.insert(doc);
+            
+            // 发起 BPM 流程
+            Map<String, Object> processInstanceVariables = new HashMap<>();
+            processInstanceVariables.put(BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_STATUS, // 流程实例状态:运行中
+                    BpmProcessInstanceStatusEnum.RUNNING.getStatus());
+            processInstanceVariables.put("instance_doc_name", doc.getTitle()+"-"+doc.getId());
+            
+            System.out.println("提交文档");
+            System.out.println(processInstanceVariables.toString());
+            
+            String processInstanceId = processInstanceApi.createProcessInstance(createReqVO.getCreateuserid(),
+                    new BpmProcessInstanceCreateReqDTO().setProcessDefinitionKey(createReqVO.getProcessKey())
+                            .setVariables(processInstanceVariables).setBusinessKey(String.valueOf(doc.getId()))
+                            );
+
+            // 将工作流的编号，更新到 OA 请假单中
+            docMapper.updateById(new DocDO().setId(doc.getId()).setProcessInstanceId(processInstanceId));
     	}else {
     		doc = BeanUtils.toBean(createReqVO, DocDO.class);
     		docMapper.updateById(doc);
+    		
+    		// 更新 BPM 流程状态
+    		runtimeService.setVariable(doc.getProcessInstanceId(), BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_STATUS,
+                    BpmProcessInstanceStatusEnum.RUNNING.getStatus());
     	}
     	
         
-        // 发起 BPM 流程
-        Map<String, Object> processInstanceVariables = new HashMap<>();
-        processInstanceVariables.put(BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_STATUS, // 流程实例状态:运行中
-                BpmProcessInstanceStatusEnum.RUNNING.getStatus());
-        processInstanceVariables.put("instance_doc_name", doc.getTitle());
-        System.out.println("提交文档");
-        System.out.println(processInstanceVariables.toString());
         
-        String processInstanceId = processInstanceApi.createProcessInstance(createReqVO.getCreateuserid(),
-                new BpmProcessInstanceCreateReqDTO().setProcessDefinitionKey(PROCESS_KEY)
-                        .setVariables(processInstanceVariables).setBusinessKey(String.valueOf(doc.getId()))
-                        );
-
-        // 将工作流的编号，更新到 OA 请假单中
-        docMapper.updateById(new DocDO().setId(doc.getId()).setProcessInstanceId(processInstanceId));
         // 返回
         return doc.getId();
     }

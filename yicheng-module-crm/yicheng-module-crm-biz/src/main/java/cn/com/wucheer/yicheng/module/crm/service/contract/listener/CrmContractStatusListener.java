@@ -4,6 +4,7 @@ import cn.com.wucheer.yicheng.module.bpm.event.BpmProcessInstanceStatusEvent;
 import cn.com.wucheer.yicheng.module.bpm.event.BpmProcessInstanceStatusEventListener;
 import cn.com.wucheer.yicheng.module.crm.service.contract.CrmContractService;
 import cn.com.wucheer.yicheng.module.crm.service.contract.CrmContractServiceImpl;
+import cn.hutool.core.util.StrUtil;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Component;
 
@@ -25,6 +26,9 @@ public class CrmContractStatusListener extends BpmProcessInstanceStatusEventList
 
     @Override
     protected void onEvent(BpmProcessInstanceStatusEvent event) {
+    	if (!StrUtil.equals(event.getProcessDefinitionKey(), getProcessDefinitionKey())) {
+  	      return;
+  	  	}
         contractService.updateContractAuditStatus(Long.parseLong(event.getBusinessKey()), event.getStatus());
     }
 

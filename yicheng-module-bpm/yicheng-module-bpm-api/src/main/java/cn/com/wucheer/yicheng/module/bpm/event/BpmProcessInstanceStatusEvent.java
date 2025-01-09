@@ -33,6 +33,12 @@ public class BpmProcessInstanceStatusEvent extends ApplicationEvent {
      * 例如说，请假
      */
     private String businessKey;
+    
+    /**
+     * 流程实例的 分类：用于处理状态监听，可以根据processDefinitionKey处理，也可以根据分类处理，
+     * 这样，一个流程表单 可以设计不同的流程。比如 文档表单，可以做水冷计划，也可以做风冷计划。
+     */
+    private String processType;
 
     public BpmProcessInstanceStatusEvent(Object source) {
         super(source);

@@ -13,9 +13,12 @@ public abstract class BpmProcessInstanceStatusEventListener
 
     @Override
     public final void onApplicationEvent(BpmProcessInstanceStatusEvent event) {
-        if (!StrUtil.equals(event.getProcessDefinitionKey(), getProcessDefinitionKey())) {
-            return;
-        }
+    	
+    	//为了 不用在代码中写死 processKey -- add by hanmanyi 2025-01-08
+    	// 该校验放到每个监听的实现器里去（onEvent方法中）
+//        if (!StrUtil.equals(event.getProcessDefinitionKey(), getProcessDefinitionKey())) {
+//            return;
+//        }
         onEvent(event);
     }
 

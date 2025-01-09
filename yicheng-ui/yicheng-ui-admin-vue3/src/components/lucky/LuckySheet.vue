@@ -15,8 +15,8 @@ v-if="fromPage=='1' || fromPage == '2'"
     </div>
     <div>
       <button @click="downloadExcel" class="upload-label">导出EXCEL</button>
-      <button type="button" @click="saveDocAndClose" class="upload-label" style="margin-left:10px;">保存</button>
-      <button type="button" @click="submmitDocAndClose" class="upload-label" style="margin-left:10px;">保存并提交</button>
+      <button type="button" id="saveDocAndCloseBtn" @click="saveDocAndClose" class="upload-label" style="margin-left:10px;">保存</button>
+      <button type="button" id="submmitDocAndCloseBtn" @click="submmitDocAndClose" class="upload-label" style="margin-left:10px;">保存并提交</button>
     </div>
   </div>
   <div id="luckysheet" style="height: 450px;"></div>
@@ -45,6 +45,10 @@ const props = defineProps({
   docContent: {
     type: String,
     default: ''
+  },
+  processKey: {
+    type: String,
+    default: ''
   }
 })
 
@@ -61,31 +65,26 @@ const isMaskShow = ref(false)
 const selected = ref('')
 const jsonData = ref({})
 const options = ref([
-  { text: '理财.xlsx', value: 'https://minio.cnbabylon.com/public/luckysheet/money-manager-2.xlsx' },
   {
-    text: '活动经费清单.xlsx',
-    value: 'https://minio.cnbabylon.com/public/luckysheet/Activity%20costs%20tracker.xlsx'
+    text: '风冷计划.xlsx',
+    value: 'http://www.wucheer.com.cn/luckysheet/templetes/fenglengjihua.xlsx'
   },
   {
-    text: '打扫checklist.xlsx',
-    value: 'https://minio.cnbabylon.com/public/luckysheet/House%20cleaning%20checklist.xlsx'
+    text: '活动经费清单.xlsx',
+    value: 'http://www.wucheer.com.cn/luckysheet/templetes/Activity%20costs%20tracker.xlsx'
   },
   {
     text: '任务计划.xlsx',
-    value: 'https://minio.cnbabylon.com/public/luckysheet/Student%20assignment%20planner.xlsx'
+    value: 'http://www.wucheer.com.cn/luckysheet/templetes/Student%20assignment%20planner.xlsx'
   },
-  {
-    text: '信用卡消费清单.xlsx',
-    value: 'https://minio.cnbabylon.com/public/luckysheet/Credit%20card%20tracker.xlsx'
-  },
-  { text: '时间表.xlsx', value: 'https://minio.cnbabylon.com/public/luckysheet/Blue%20timesheet.xlsx' },
+  { text: '时间表.xlsx', value: 'http://www.wucheer.com.cn/luckysheet/templetes/Blue%20timesheet.xlsx' },
   {
     text: '工作计划.xlsx',
-    value: 'https://minio.cnbabylon.com/public/luckysheet/Student%20calendar%20%28Mon%29.xlsx'
+    value: 'http://www.wucheer.com.cn/luckysheet/templetes/Student%20calendar%20%28Mon%29.xlsx'
   },
   {
     text: '进度及费用.xlsx',
-    value: 'https://minio.cnbabylon.com/public/luckysheet/Blue%20mileage%20and%20expense%20report.xlsx'
+    value: 'http://www.wucheer.com.cn/luckysheet/templetes/Blue%20mileage%20and%20expense%20report.xlsx'
   }
 ])
 
@@ -167,40 +166,43 @@ const saveDocAndClose = async () => {
   console.info('saveDocAndClose');
   console.info(props.docId);
   console.info(docInstanceid.value);
+  console.info(props.processKey);
+
   try {
-    const sheets = window.luckysheet.getAllSheets()
-    const _t = props.docTitle
-    const userStore = useUserStore()
+    const sheets = window.luckysheet.getAllSheets();
+    const _t = props.docTitle;
+    const userStore = useUserStore();
     const docData = {
       id: props.docId,
-      title: '-'+userStore.user.nickname+'-'+getCurrentDateTime(),
+      title: '-' + userStore.user.nickname + '-' + getCurrentDateTime(),
       content: JSON.stringify(sheets),
       createrusername: userStore.user.nickname,
       createuserid: userStore.user.id,
       createTime: new Date().toISOString(),
-      processInstanceId: docInstanceid.value
+      processInstanceId: docInstanceid.value,
+      processKey: props.processKey
+    };
+
+    console.info(docData.id);
+    if (docData.id && docData.id != '') {
+      const response = await DocApi.updateDoc(docData);
+      console.log('response', response);
+      if (response || response > 0) {
+        ElMessage.success('更新成功');
+      }
+    } else {
+      const response = await DocApi.createDoc(docData);
+      console.log('response', response);
+      if (response || response > 0) {
+        ElMessage.success('保存成功');
+      }
     }
 
-    console.info(docData.id)
-    if(docData.id && docData.id != ''){
-      const response = await DocApi.updateDoc(docData);
-      console.log('response', response)
-      if (response || response>0) {
-        ElMessage.success('更新成功')
-      }
-    }else{
-      const response = await DocApi.createDoc(docData);
-      console.log('response', response)
-      if (response || response>0) {
-        ElMessage.success('保存成功')
-      }
-    }
-   
     // 关闭当前页签
-    close()
+    close();
   } catch (error) {
-    console.error('保存文档失败:', error)
-    ElMessage.error('保存失败')
+    console.error('保存文档失败:', error);
+    ElMessage.error('保存失败');
   }
 }
 
@@ -220,6 +222,8 @@ function getCurrentDateTime() {
  * 保存并提交文档
  */
 const submmitDocAndClose = async () => {
+  console.info("保存并提交文档")
+  console.info(props.processKey)
   try {
     const sheets = window.luckysheet.getAllSheets()
     const _t = props.docTitle
@@ -231,7 +235,8 @@ const submmitDocAndClose = async () => {
       createrusername: userStore.user.nickname,
       createuserid: userStore.user.id,
       createTime: new Date(),
-      processInstanceId: docInstanceid.value
+      processInstanceId: docInstanceid.value,
+      processKey: props.processKey
     }
     const response = await DocApi.submmitDoc(docData);
     console.log('response', response)
@@ -254,8 +259,8 @@ const close = () => {
 
 // !!! create luckysheet after mounted
 onMounted(() => {
-  luckysheet.destroy()
-  luckysheet.create({
+  window.luckysheet.destroy()
+  window.luckysheet.create({
     container: 'luckysheet',
     lang: 'zh', // 设置语言为中文
     showinfobar: false
@@ -267,11 +272,12 @@ const loadData = (_fromPage,_docInstanceid,_data) => {
   docInstanceid.value = _docInstanceid
   console.log('docInstanceid',docInstanceid.value)  
   var sheetData = _data ? JSON.parse(_data) : [];
+  console.log('sheetData',sheetData.length)
   if(sheetData && sheetData.length > 0){
 
-    luckysheet.destroy()
+    window.luckysheet.destroy()
 
-    luckysheet.create({
+    window.luckysheet.create({
       container: 'luckysheet',
       lang: 'zh', // 设置语言为中文
       showinfobar: false,

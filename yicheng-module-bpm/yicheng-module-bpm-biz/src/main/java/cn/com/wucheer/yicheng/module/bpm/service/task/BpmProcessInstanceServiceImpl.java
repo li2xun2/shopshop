@@ -609,7 +609,7 @@ public class BpmProcessInstanceServiceImpl implements BpmProcessInstanceService 
         ProcessInstance instance = runtimeService.createProcessInstanceBuilder()
                 .processDefinitionId(definition.getId())
                 .businessKey(businessKey)
-                .name(definition.getName().trim()+instance_doc_name)
+                .name(definition.getName().trim()+instance_doc_name)//实例名称=流程名称+用户名称+时间+业务ID
                 .variables(variables)
                 .start();
         return instance.getId();

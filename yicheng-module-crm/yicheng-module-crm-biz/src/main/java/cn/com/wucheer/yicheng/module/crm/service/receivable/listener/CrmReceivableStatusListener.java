@@ -4,6 +4,7 @@ import cn.com.wucheer.yicheng.module.bpm.event.BpmProcessInstanceStatusEvent;
 import cn.com.wucheer.yicheng.module.bpm.event.BpmProcessInstanceStatusEventListener;
 import cn.com.wucheer.yicheng.module.crm.service.receivable.CrmReceivableService;
 import cn.com.wucheer.yicheng.module.crm.service.receivable.CrmReceivableServiceImpl;
+import cn.hutool.core.util.StrUtil;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Component;
 
@@ -25,6 +26,9 @@ public class CrmReceivableStatusListener extends BpmProcessInstanceStatusEventLi
 
     @Override
     public void onEvent(BpmProcessInstanceStatusEvent event) {
+    	if (!StrUtil.equals(event.getProcessDefinitionKey(), getProcessDefinitionKey())) {
+	      return;
+	  	}
         receivableService.updateReceivableAuditStatus(Long.parseLong(event.getBusinessKey()), event.getStatus());
     }
 

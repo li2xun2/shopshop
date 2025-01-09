@@ -1,11 +1,12 @@
 package cn.com.wucheer.yicheng.module.bpm.service.oa.listener;
 
+import org.springframework.stereotype.Component;
+
 import cn.com.wucheer.yicheng.module.bpm.event.BpmProcessInstanceStatusEvent;
 import cn.com.wucheer.yicheng.module.bpm.event.BpmProcessInstanceStatusEventListener;
 import cn.com.wucheer.yicheng.module.bpm.service.oa.BpmOALeaveService;
 import cn.com.wucheer.yicheng.module.bpm.service.oa.BpmOALeaveServiceImpl;
-import org.springframework.stereotype.Component;
-
+import cn.hutool.core.util.StrUtil;
 import jakarta.annotation.Resource;
 
 /**
@@ -26,6 +27,9 @@ public class BpmOALeaveStatusListener extends BpmProcessInstanceStatusEventListe
 
     @Override
     protected void onEvent(BpmProcessInstanceStatusEvent event) {
+      if (!StrUtil.equals(event.getProcessDefinitionKey(), getProcessDefinitionKey())) {
+	      return;
+	  }
         leaveService.updateLeaveStatus(Long.parseLong(event.getBusinessKey()), event.getStatus());
     }
 
