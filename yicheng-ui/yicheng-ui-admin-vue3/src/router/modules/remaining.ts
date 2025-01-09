@@ -275,7 +275,7 @@ const remainingRouter: AppRouteRecordRaw[] = [
           noCache: true,
           hidden: true,
           canTo: true,
-          title: '仿钉钉设计流程',
+          title: 'SIMPLE设计流程',
           activeMenu: '/bpm/manager/model'
         }
       },
