@@ -7,16 +7,34 @@ const { wsCache } = useCache()
 const AccessTokenKey = 'ACCESS_TOKEN'
 const RefreshTokenKey = 'REFRESH_TOKEN'
 
+// 从URL中获取token参数
+export const getTokenFromUrl = (): string | null => {
+  const urlParams = new URLSearchParams(window.location.search)
+  return urlParams.get('token')
+}
+
 // 获取token
 export const getAccessToken = () => {
+
+  // 优先从cookie中获取token
+
+  const token = getTokenFromUrl();
+
   // 此处与TokenKey相同，此写法解决初始化时Cookies中不存在TokenKey报错
-  const accessToken = wsCache.get(AccessTokenKey)
+  let accessToken = wsCache.get(AccessTokenKey)
+  if(!accessToken){
+    accessToken = token;
+    wsCache.set("ACCESS_TOKEN", token)
+  }
+  // 清除URL中的token参数
+  removeTokenAndReload();
   return accessToken ? accessToken : wsCache.get('ACCESS_TOKEN')
 }
 
 // 刷新token
-export const getRefreshToken = () => {
-  return wsCache.get(RefreshTokenKey)
+export const getRefreshToken = () => {  
+  const refreshToken = wsCache.get(RefreshTokenKey)
+  return refreshToken
 }
 
 // 设置token
@@ -64,9 +82,26 @@ export const removeLoginForm = () => {
 // ========== 租户相关 ==========
 
 export const getTenantId = () => {
-  return wsCache.get(CACHE_KEY.TenantId)
+  // return wsCache.get(CACHE_KEY.TenantId)
+  return '1' // 测试，单点登录处理
 }
 
 export const setTenantId = (username: string) => {
   wsCache.set(CACHE_KEY.TenantId, username)
+}
+
+function removeTokenAndReload() {
+    // 获取当前 URL
+    const currentUrl = window.location.href;
+
+    if(currentUrl.indexOf('token')>-1){
+      // 创建 URL 对象
+      const url = new URL(currentUrl);
+          
+      // 删除 token 参数
+      url.searchParams.delete('token');
+      // 更新浏览器历史记录并刷新页面
+      window.location.href = url.toString();
+    }
+    
 }

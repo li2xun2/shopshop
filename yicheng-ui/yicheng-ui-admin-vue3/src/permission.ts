@@ -85,8 +85,11 @@ router.beforeEach(async (to, from, next) => {
         const redirect = decodeURIComponent(redirectPath as string)
         const { paramsObject: query } = parseURL(redirect)
         const nextData = to.path === redirect ? { ...to, replace: true } : { path: redirect, query }
+        console.info("11111");
         next(nextData)
+        
       } else {
+        console.info("22222");
         next()
       }
     }
