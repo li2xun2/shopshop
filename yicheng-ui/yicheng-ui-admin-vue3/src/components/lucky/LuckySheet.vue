@@ -29,6 +29,7 @@ import { exportExcel } from './export'
 import LuckyExcel from 'luckyexcel'
 import { DocApi } from '@/api/system/doc'
 import { useTagsViewStore } from '@/store/modules/tagsView'
+import { WaterCoolingProgramApi } from '@/api/bpm/WaterCoolingProgram/WaterCoolingProgram'
 
 import { useUserStore } from '@/store/modules/user'
 import { ElMessage } from 'element-plus'
@@ -55,7 +56,7 @@ const props = defineProps({
 const { push, currentRoute } = useRouter() // 路由
 const { delView } = useTagsViewStore() // 视图操作
 
-const emit = defineEmits(['callParentMethod'])
+const emit = defineEmits(['callParentMethod', 'project-number-change'])
 
 const docInstanceid = ref('')
 
@@ -88,6 +89,123 @@ const options = ref([
   }
 ])
 
+// 修改查找工程编号行的函数，返回所有工程编号行
+const findAllProjectNumberRows = () => {
+  const sheet = window.luckysheet.getSheetData()
+  if (!sheet) return []
+  
+  const projectRows = []
+  // 遍历第一列查找所有"工程编号"
+  for (let r = 0; r < sheet.length; r++) {
+    if (sheet[r] && sheet[r][0] && 
+        (sheet[r][0].v === '工程编号' || 
+         sheet[r][0].m === '工程编号' || 
+         sheet[r][0].v?.toString().includes('工程编号'))) {
+      projectRows.push(r)
+    }
+  }
+  return projectRows
+}
+
+// 获取下一个工程编号行
+const getNextProjectRow = (currentRow) => {
+  const allProjectRows = findAllProjectNumberRows()
+  const currentIndex = allProjectRows.indexOf(currentRow)
+  if (currentIndex === -1 || currentIndex === allProjectRows.length - 1) {
+    // 如果是最后一个工程编号，返回表格最后一行
+    const sheet = window.luckysheet.getSheetData()
+    return sheet ? sheet.length : currentRow + 10
+  }
+  return allProjectRows[currentIndex + 1]
+}
+
+// 添加格式化数字的函数
+const formatNumber = (numStr) => {
+    if (!numStr) return '';
+    // 将字符串转为数字并取整数部分
+    return String(parseInt(numStr));
+}
+
+// 修改 hook 配置
+const getHookConfig = () => ({
+  cellUpdateBefore: function (r, c, value, isRefresh) {
+    console.log('单元格更新前触发', r, c, value);
+    return true;
+  },
+
+  cellUpdated: async function (r, c, oldValue, newValue, isRefresh) {
+    console.log('cellUpdated 触发 - 行:', r, '列:', c, '新值:', newValue)
+    
+    const projectRows = findAllProjectNumberRows()
+    
+    if (projectRows.includes(r) && c === 1) {
+        const actualValue = newValue.v || newValue.m || newValue
+        console.log('工程编号实际值:', actualValue)
+        
+        if (!actualValue) {
+            console.log('新值为空，不调用API')
+            return
+        }
+
+        try {
+            console.log('开始调用API, 工程编号:', actualValue)
+            const response = await WaterCoolingProgramApi.getWaterCoolingProgramByCode(actualValue)
+            console.log('API响应:', response)
+
+            if (response && (response.code === 200 || response.customerNumber)) {  // 直接判断是否有数据
+                // 如果响应是标准格式，使用 response.data，否则直接使用 response
+                const apiData = response.data || response
+                console.log('获取到的数据:', apiData)
+
+                const formatDate = (dateString) => {
+                    if (!dateString) return '';
+                    return dateString.split(' ')[0]; // 只取日期部分
+                }
+
+                const fillData = () => {
+                    try {
+                        const nextProjectRow = getNextProjectRow(r)
+                        const availableRows = nextProjectRow - r - 1
+
+                        if (availableRows > 0) {
+                            let currentRow = r + 1
+
+                            const dataToFill = [
+                                formatNumber(apiData.quantity),  // 格式化数字，去掉小数
+                                apiData.model,
+                                apiData.manufactureNumber,
+                                apiData.orderUnit,
+                                apiData.endUser,
+                                apiData.customerNumber,
+                                apiData.paintColor,
+                                apiData.paintThickness,
+                                formatDate(apiData.deliveryDate),    // 格式化日期
+                                ''      // 格式化日期
+                            ]
+
+                            const rowsToFill = Math.min(availableRows, dataToFill.length)
+                            for (let i = 0; i < rowsToFill; i++) {
+                                window.luckysheet.setCellValue(currentRow + i, 1, dataToFill[i])
+                            }
+                        }
+
+                        window.luckysheet.refresh()
+                    } catch (error) {
+                        console.error('填充数据失败:', error)
+                    }
+                }
+
+                setTimeout(fillData, 100)
+            } else {
+                console.warn('未获取到有效数据:', response)
+            }
+        } catch (error) {
+            console.error('API 请求失败:', error)
+        }
+    }
+  }
+});
+
 const loadExcel = (evt) => {
   const files = evt.target.files
   if (files == null || files.length == 0) {
@@ -113,12 +231,13 @@ const loadExcel = (evt) => {
     window.luckysheet.destroy()
 
     window.luckysheet.create({
-      container: 'luckysheet', //luckysheet is the container id
-      lang: 'zh', // 设置语言为中文
+      container: 'luckysheet',
+      lang: 'zh',
       showinfobar: false,
       data: exportJson.sheets,
       title: exportJson.info.name,
-      userInfo: exportJson.info.name.creator
+      userInfo: exportJson.info.name.creator,
+      hook: getHookConfig()
     })
   })
 }
@@ -143,12 +262,13 @@ const selectExcel = (evt) => {
     window.luckysheet.destroy()
 
     window.luckysheet.create({
-      container: 'luckysheet', //luckysheet is the container id
-      lang: 'zh', // 设置语言为中文
+      container: 'luckysheet',
+      lang: 'zh',
       showinfobar: false,
       data: exportJson.sheets,
       title: exportJson.info.name,
       userInfo: exportJson.info.name.creator,
+      hook: getHookConfig()
     })
   })
 }
@@ -262,8 +382,9 @@ onMounted(() => {
   window.luckysheet.destroy()
   window.luckysheet.create({
     container: 'luckysheet',
-    lang: 'zh', // 设置语言为中文
-    showinfobar: false
+    lang: 'zh',
+    showinfobar: false,
+    hook: getHookConfig()
   })
 })
 
@@ -274,14 +395,13 @@ const loadData = (_fromPage,_docInstanceid,_data) => {
   var sheetData = _data ? JSON.parse(_data) : [];
   console.log('sheetData',sheetData.length)
   if(sheetData && sheetData.length > 0){
-
     window.luckysheet.destroy()
-
     window.luckysheet.create({
       container: 'luckysheet',
-      lang: 'zh', // 设置语言为中文
+      lang: 'zh',
       showinfobar: false,
-      data: sheetData, // 使用 props.docContent 初始化表格内容
+      data: sheetData,
+      hook: getHookConfig()
     })
   }
 }
@@ -292,7 +412,15 @@ defineExpose({
 
 </script>
 
-<style  scoped>
+<style>
+@font-face {
+  font-family: 'FontAwesome';
+  src: 
+       url('/static/NotoSansSC-NotoSansSC-Medium.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+}
+
 #luckysheet {
   margin: 0px;
   padding: 0px;

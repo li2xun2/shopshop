@@ -22,7 +22,7 @@
       </el-row>
       <el-row>
         <el-col :span="24">
-            <LuckySheet  @call-parent-method="parentMethod" v-model="formData.content" prop="content" :doc-title="formData.title"/>
+            <LuckySheet  @call-parent-method="parentMethod" @project-number-change="handleProjectNumberChange" v-model="formData.content" prop="content" :doc-title="formData.title"/>
         </el-col>
       </el-row>
 
@@ -103,6 +103,12 @@ const parentMethod = () => {
   console.log('关闭本页面，返回列表页')
   delView(unref(currentRoute))
   push('/system/doc/index')//返回列表页后 想要刷新列表的话，取消菜单管理中的页面缓存即可
+}
+
+// 添加处理工程编号变化的方法
+const handleProjectNumberChange = (value: string) => {
+  console.log('工程编号发生变化:', value)
+  // 这里可以添加你的业务逻辑
 }
 
 </script>
