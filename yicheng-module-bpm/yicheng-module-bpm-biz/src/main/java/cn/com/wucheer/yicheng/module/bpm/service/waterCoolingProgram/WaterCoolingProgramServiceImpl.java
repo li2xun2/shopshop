@@ -9,6 +9,7 @@ import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -42,7 +43,7 @@ public class WaterCoolingProgramServiceImpl implements WaterCoolingProgramServic
             LEFT JOIN CBO_ItemMaster cim ON smso.ItemInfo_ItemID = cim.id
             LEFT JOIN CBO_CustomerSite ccs ON ccs.id = smso.ShipToSite_CustomerSite
             LEFT JOIN CBO_CustomerSite_Trl ccst ON ccst.id = ccs.id
-            LEFT JOIN SM_SOShipline sssl ON sssl.id = smso.id + 1
+            LEFT JOIN SM_SOShipline sssl ON sssl.soline = smso.id
         WHERE cp.code = '%s'
         """.formatted(code); // 直接插入 code
 
@@ -68,7 +69,22 @@ public class WaterCoolingProgramServiceImpl implements WaterCoolingProgramServic
             respVo.setStorageDate(String.valueOf(row.get("storageDate")));
   return respVo;
         }
-        return waterCoolingProgramMapper.getWaterCoolingProgramByCode(code); // 查询无结果返回 null
+        return null; // 查询无结果返回 null
+    }
+
+    @Override
+    public List<String> waterCoolingIdProgramById(String code) {
+
+        String sql = "SELECT code FROM CBO_Project WHERE code LIKE '%" + code + "%'";
+
+        List<Map<String, Object>> list = jdbcUtil.queryDataBySQL(sql);
+        List<String> result = new ArrayList<>();
+        for (Map<String, Object> row : list) {
+            if (row.containsKey("code")) {
+                result.add(String.valueOf(row.get("code")));
+            }
+        }
+        return result;
     }
 
 }

@@ -23,5 +23,11 @@ export const WaterCoolingProgramApi = {
       url: '/bpm/waterCoolingProgram/waterCoolingProgramByCode',
       params: { code }
     })
+  },
+  getWaterCoolingCodeListProgramByCode: async (code: string)=>{
+    return await request.get({ 
+      url: '/bpm/waterCoolingProgram/waterCoolingCodeListProgramByCode',
+      params: { code }
+    })
   }
 }

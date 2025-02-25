@@ -3,24 +3,100 @@
 v-if="fromPage=='1' || fromPage == '2'" 
   style="top: 0; margin-bottom:10px; display: flex; justify-content: space-between; align-items: center">
     <div>
-      <label for="uploadBtn" class="upload-label">本地上传EXCEL</label>
-      <input id="uploadBtn" type="file" @change="loadExcel" accept=".xlsx" class="upload-input" />
+       <!-- 添加日期选择器 -->
+       <div style="display: inline-block; margin-left: 20px;">
+        <el-date-picker
+          v-model="startDate"
+          type="date"
+          placeholder="开始日期"
+          format="YYYY-MM-DD"
+          value-format="YYYY-MM-DD"
+          style="width: 150px;"
+        />
+        <span style="margin: 0 10px;">至</span>
+        <el-date-picker
+          v-model="endDate"
+          type="date"
+          placeholder="结束日期"
+          format="YYYY-MM-DD"
+          value-format="YYYY-MM-DD"
+          style="width: 150px;"
+        />
+        <el-select v-model="dateFormat" style="width: 120px; margin: 0 10px;">
+          <el-option 
+            v-for="option in dateFormatOptions" 
+            :key="option.value" 
+            :label="option.label" 
+            :value="option.value" 
+          />
+        </el-select>
+      
+        <el-button 
+          type="primary" 
+          @click="generateSchedule" 
+          :loading="isGenerating"
+          :disabled="!startDate || !endDate"
+          style="margin-left: 10px;"
+        >
+          {{ isGenerating ? '生成中...' : '生成排期' }}
+        </el-button>
+      </div>
+      <el-button 
+        class="custom-button" 
+        @click="triggerUpload"
+      >
+        本地上传EXCEL
+      </el-button>
+      <input 
+        ref="fileInput"
+        type="file" 
+        @change="loadExcel" 
+        accept=".xlsx" 
+        style="display: none;"
+      />
 
-      <select v-model="selected" @change="selectExcel" class="template-select" style="margin-left:10px;">
-        <option disabled value="">从模版导入</option>
-        <option v-for="option in options" :key="option.text" :value="option.value">
-          {{ option.text }}
-        </option>
-      </select>
+      <el-select 
+        v-model="selected" 
+        @change="selectExcel" 
+        placeholder="从模版导入"
+        style="margin-left: 10px; width: 160px;"
+      >
+        <el-option 
+          v-for="option in options" 
+          :key="option.value" 
+          :label="option.text" 
+          :value="option.value" 
+        />
+      </el-select>
+
+     
     </div>
-    <div>
-      <button @click="downloadExcel" class="upload-label">导出EXCEL</button>
-      <button type="button" id="saveDocAndCloseBtn" @click="saveDocAndClose" class="upload-label" style="margin-left:10px;">保存</button>
-      <button type="button" id="submmitDocAndCloseBtn" @click="submmitDocAndClose" class="upload-label" style="margin-left:10px;">保存并提交</button>
+    <div class="button-group">
+      <el-button 
+        class="custom-button"
+        @click="downloadExcel"
+      >
+        导出EXCEL
+      </el-button>
+      <el-button 
+        class="custom-button"
+        @click="saveDocAndClose"
+      >
+        保存
+      </el-button>
+      <el-button 
+        type="primary"
+        @click="submmitDocAndClose"
+      >
+        保存并提交
+      </el-button>
     </div>
   </div>
   <div id="luckysheet" style="height: 450px;"></div>
-  <div v-show="isMaskShow" id="tip">下载中...</div>
+  <div v-if="isGenerating || isMaskShow" class="loading-mask">
+    <el-icon class="loading-icon"><Loading /></el-icon>
+    <span class="loading-text">{{ isGenerating ? '正在生成排期...' : '处理中...' }}</span>
+  </div>
 </template>
 
 <script setup>
@@ -67,6 +143,10 @@ const selected = ref('')
 const jsonData = ref({})
 const options = ref([
   {
+    text: '风冷计划自动排期.xlsx',
+    value: 'http://www.wucheer.com.cn/luckysheet/templetes/shuilengjihua.xlsx'
+  },
+  {
     text: '风冷计划.xlsx',
     value: 'http://www.wucheer.com.cn/luckysheet/templetes/fenglengjihua.xlsx'
   },
@@ -88,6 +168,66 @@ const options = ref([
     value: 'http://www.wucheer.com.cn/luckysheet/templetes/Blue%20mileage%20and%20expense%20report.xlsx'
   }
 ])
+
+const startDate = ref('')
+const endDate = ref('')
+const dateFormat = ref('full')
+const workdaysOnly = ref(false)
+
+const dateFormatOptions = [
+  { label: '日期', value: 'full' },
+  { label: '月/日', value: 'short' },
+  { label: 'yyyy-mm-dd', value: 'yyyy-mm-dd' }
+]
+
+// 添加状态变量
+const isGenerating = ref(false)
+const generateProgress = ref(0)
+const fileInput = ref(null)
+
+// 添加加载状态
+const isLoading = ref(false)
+
+// 触发文件上传
+const triggerUpload = () => {
+  fileInput.value.click()
+}
+
+// 修改查找日期行的函数
+const findDateHeaderRow = () => {
+  const sheet = window.luckysheet.getSheetData();
+  if (!sheet) return -1;
+  
+  // 获取当前sheet的配置信息
+  const config = window.luckysheet.getConfig();
+  const merges = config.merge || {}; // 获取合并单元格信息
+  
+  // 遍历前几行查找"工序＼日期"
+  for (let r = 0; r < Math.min(5, sheet.length); r++) {
+    // 检查普通单元格
+    if (sheet[r] && sheet[r][2] && // 检查第3列（c列）
+        (sheet[r][2].v === '工序＼日期' || 
+         sheet[r][2].m === '工序＼日期' || 
+         sheet[r][2].v?.toString().includes('工序＼日期'))) {
+      return r + 1; // 返回第二行（日期行）
+    }
+    
+    // 检查合并单元格
+    for (let key in merges) {
+      const merge = merges[key];
+      if (merge.r >= 0 && merge.r <= 1 && // 在第1-2行范围内
+          merge.c === 2 && // 在第3列（c列）
+          sheet[merge.r] && 
+          sheet[merge.r][merge.c] &&
+          (sheet[merge.r][merge.c].v === '工序＼日期' ||
+           sheet[merge.r][merge.c].m === '工序＼日期' ||
+           sheet[merge.r][merge.c].v?.toString().includes('工序＼日期'))) {
+        return merge.r + merge.rs; // 返回合并单元格的最后一行
+      }
+    }
+  }
+  return -1;
+}
 
 // 修改查找工程编号行的函数，返回所有工程编号行
 const findAllProjectNumberRows = () => {
@@ -126,85 +266,219 @@ const formatNumber = (numStr) => {
     return String(parseInt(numStr));
 }
 
-// 修改 hook 配置
 const getHookConfig = () => ({
-  cellUpdateBefore: function (r, c, value, isRefresh) {
-    console.log('单元格更新前触发', r, c, value);
-    return true;
+  cellUpdateBefore: async function (r, c, value, isRefresh) {
+    // 阻止默认的验证提示
+    if (window.luckysheet.showMsg) {
+      const originalShowMsg = window.luckysheet.showMsg;
+      window.luckysheet.showMsg = () => {};
+      setTimeout(() => {
+        window.luckysheet.showMsg = originalShowMsg;
+      }, 100);
+    }
+
+    return true; // 让输入直接通过
   },
 
   cellUpdated: async function (r, c, oldValue, newValue, isRefresh) {
-    console.log('cellUpdated 触发 - 行:', r, '列:', c, '新值:', newValue)
-    
-    const projectRows = findAllProjectNumberRows()
-    
-    if (projectRows.includes(r) && c === 1) {
-        const actualValue = newValue.v || newValue.m || newValue
-        console.log('工程编号实际值:', actualValue)
-        
-        if (!actualValue) {
-            console.log('新值为空，不调用API')
-            return
+    // 检查是否是工程编号行的第二列
+    const projectRows = findAllProjectNumberRows();
+    if (c === 1 && projectRows.includes(r)) {
+      const actualValue = newValue.v || newValue.m || newValue;
+      
+      // 如果是通过选择设置的值，直接获取详情
+      if (window.skipSearch) {
+        window.skipSearch = false;
+        if (actualValue && actualValue.trim() !== '') {
+          fetchAndFillProjectDetails(actualValue, r);
         }
+        return;
+      }
 
+      // 检查是否按了回车键（通过比较新旧值来判断）
+      if (actualValue !== oldValue?.v) {
         try {
-            console.log('开始调用API, 工程编号:', actualValue)
-            const response = await WaterCoolingProgramApi.getWaterCoolingProgramByCode(actualValue)
-            console.log('API响应:', response)
+          const searchResponse = await WaterCoolingProgramApi.getWaterCoolingCodeListProgramByCode(actualValue);
+          
+          if (searchResponse && searchResponse.length > 0) {
+            const cellInfo = {
+              row: r,
+              col: c,
+              left: 0,
+              top: 0
+            };
 
-            if (response && (response.code === 200 || response.customerNumber)) {  // 直接判断是否有数据
-                // 如果响应是标准格式，使用 response.data，否则直接使用 response
-                const apiData = response.data || response
-                console.log('获取到的数据:', apiData)
-
-                const formatDate = (dateString) => {
-                    if (!dateString) return '';
-                    return dateString.split(' ')[0]; // 只取日期部分
-                }
-
-                const fillData = () => {
-                    try {
-                        const nextProjectRow = getNextProjectRow(r)
-                        const availableRows = nextProjectRow - r - 1
-
-                        if (availableRows > 0) {
-                            let currentRow = r + 1
-
-                            const dataToFill = [
-                                formatNumber(apiData.quantity),  // 格式化数字，去掉小数
-                                apiData.model,
-                                apiData.manufactureNumber,
-                                apiData.orderUnit,
-                                apiData.endUser,
-                                apiData.customerNumber,
-                                apiData.paintColor,
-                                apiData.paintThickness,
-                                formatDate(apiData.deliveryDate),    // 格式化日期
-                                ''      // 格式化日期
-                            ]
-
-                            const rowsToFill = Math.min(availableRows, dataToFill.length)
-                            for (let i = 0; i < rowsToFill; i++) {
-                                window.luckysheet.setCellValue(currentRow + i, 1, dataToFill[i])
-                            }
-                        }
-
-                        window.luckysheet.refresh()
-                    } catch (error) {
-                        console.error('填充数据失败:', error)
-                    }
-                }
-
-                setTimeout(fillData, 100)
-            } else {
-                console.warn('未获取到有效数据:', response)
+            for (let i = 0; i < r; i++) {
+              cellInfo.top += 25;
             }
+            for (let i = 0; i < c; i++) {
+              cellInfo.left += 100;
+            }
+
+            openSelectionDialog(searchResponse, selectedProjectNumber => {
+              window.skipSearch = true;
+              window.luckysheet.setCellValue(r, c, selectedProjectNumber);
+              // 不在这里调用 fetchAndFillProjectDetails，等待下一次 cellUpdated 触发
+            }, cellInfo);
+          } else {
+          
+            const existingDialog = document.getElementById('project-selection-dialog');
+            if (existingDialog) {
+              existingDialog.style.display = 'none';
+            }
+            ElMessage.warning('未找到匹配的工程编号');
+          }
         } catch (error) {
-            console.error('API 请求失败:', error)
+          console.error('模糊查询接口请求失败:', error);
+          ElMessage.error('搜索工程编号失败');
         }
+      }
     }
   }
 });
+
+/**
+ * 打开工程编号选择对话框
+ * @param {Array} projectList - 工程编号列表
+ * @param {Function} onSelect - 选择后回调函数
+ * @param {Object} cellInfo - 单元格信息
+ */
+function openSelectionDialog(projectList, onSelect, cellInfo) {
+    const dialogId = 'project-selection-dialog';
+    let dialog = document.getElementById(dialogId);
+
+    if (!dialog) {
+        dialog = document.createElement('div');
+        dialog.id = dialogId;
+        dialog.style.position = 'fixed';
+        dialog.style.background = '#fff';
+        dialog.style.border = '1px solid #dcdfe6';
+        dialog.style.borderRadius = '4px';
+        dialog.style.padding = '10px';
+        dialog.style.zIndex = '10000';
+        dialog.style.width = '300px';
+        dialog.style.maxHeight = '400px';
+        dialog.style.overflowY = 'auto';
+        dialog.style.boxShadow = '0 2px 12px 0 rgba(0, 0, 0, 0.1)';
+        document.body.appendChild(dialog);
+    }
+
+    // 更新列表内容
+    dialog.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #eee;">
+            <span style="font-weight: bold;">请选择工程编号</span>
+            <span style="cursor: pointer; color: #909399;" onclick="document.getElementById('${dialogId}').style.display='none'">✕</span>
+        </div>
+        <ul style="list-style: none; padding: 0; margin: 0;"></ul>
+    `;
+    
+    const ul = dialog.querySelector('ul');
+
+    projectList.forEach(item => {
+        const li = document.createElement('li');
+        li.textContent = item;
+        li.style.cursor = 'pointer';
+        li.style.padding = '8px 12px';
+        li.style.transition = 'all 0.3s';
+        li.style.borderRadius = '4px';
+        
+        li.addEventListener('mouseover', () => {
+            li.style.backgroundColor = '#f5f7fa';
+        });
+        li.addEventListener('mouseout', () => {
+            li.style.backgroundColor = 'transparent';
+        });
+        
+        li.addEventListener('click', () => {
+            onSelect(item);
+            dialog.style.display = 'none';
+        });
+        
+        ul.appendChild(li);
+    });
+
+    // 设置对话框位置
+    if (cellInfo) {
+        const luckysheetContainer = document.getElementById('luckysheet');
+        const containerRect = luckysheetContainer.getBoundingClientRect();
+        
+        // 计算左侧位置
+        const left = Math.min(
+            containerRect.left + cellInfo.left,
+            window.innerWidth - dialog.offsetWidth 
+        );
+
+        // 计算理想的顶部位置
+        let idealTop = containerRect.top + cellInfo.top ;
+        
+        // 检查是否会超出屏幕底部
+        if (idealTop + dialog.offsetHeight > window.innerHeight) {
+            // 如果会超出底部，就向上显示（显示在单元格上方）
+            idealTop = containerRect.top + cellInfo.top - dialog.offsetHeight;
+        }
+
+        // 确保不会超出屏幕顶部
+        const top = Math.max(10, Math.min(idealTop, window.innerHeight - dialog.offsetHeight ));
+
+        dialog.style.left = `${left}px`;
+        dialog.style.top = `${top}px`;
+    }
+    
+    dialog.style.display = 'block';
+}
+
+/**
+ *  获取工程编号详细信息并填充数据
+ *  @param {string} projectNumber - 工程编号
+ *  @param {number} row - 目标行号
+ */
+async function fetchAndFillProjectDetails(projectNumber, row) {
+    try {
+        console.log('开始调用详细数据接口, 工程编号:', projectNumber);
+        const response = await WaterCoolingProgramApi.getWaterCoolingProgramByCode(projectNumber);
+        console.log('API 响应:', response);
+
+        if (response && (response.code === 200 || response.customerNumber)) {
+            const apiData = response.data || response;
+            console.log('获取到的数据:', apiData);
+
+            const formatDate = (dateString) => dateString ? dateString.split(' ')[0] : '';
+
+            const nextProjectRow = getNextProjectRow(row);
+            const availableRows = nextProjectRow - row - 1;
+
+            if (availableRows > 0) {
+                let currentRow = row + 1;
+                const dataToFill = [
+                    formatNumber(apiData.quantity),  
+                    apiData.model,
+                    apiData.manufactureNumber,
+                    apiData.orderUnit,
+                    apiData.endUser,
+                    apiData.customerNumber,
+                    apiData.paintColor,
+                    apiData.paintThickness,
+                    formatDate(apiData.deliveryDate),
+                    ''
+                ];
+
+                const rowsToFill = Math.min(availableRows, dataToFill.length);
+                for (let i = 0; i < rowsToFill; i++) {
+                    window.luckysheet.setCellValue(currentRow + i, 1, dataToFill[i]);
+                }
+            }
+
+            window.luckysheet.refresh();
+        } else {
+            ElMessage.warning('⚠️ 获取工程编号详情为空！'+projectNumber);
+           
+        }
+    } catch (error) {
+        console.error('获取工程编号详情失败:', error);
+        ElMessage.error('获取工程编号详情失败！');
+    }
+}
+
 
 const loadExcel = (evt) => {
   const files = evt.target.files
@@ -241,37 +515,52 @@ const loadExcel = (evt) => {
     })
   })
 }
-const selectExcel = (evt) => {
-  const value = selected.value
-  const name = evt.target.options[evt.target.selectedIndex].innerText
 
-  if (value == '') {
-    return
-  }
-  isMaskShow.value = true
+// 修改模板选择函数
+const selectExcel = async (url) => {
+  if (!url) return
+  
+  try {
+    isLoading.value = true
+    isMaskShow.value = true // 显示加载提示
 
-  LuckyExcel.transformExcelToLuckyByUrl(value, name, (exportJson, luckysheetfile) => {
-    if (exportJson.sheets == null || exportJson.sheets.length == 0) {
-      alert('Failed to read the content of the excel file, currently does not support xls files!')
-      return
+    // 获取模板文件
+    const response = await fetch(url)
+    if (!response.ok) {
+      throw new Error('模板下载失败')
     }
-    console.log('exportJson', exportJson)
-    jsonData.value = exportJson
+    const blob = await response.blob()
 
-    isMaskShow.value = false
-    window.luckysheet.destroy()
+    // 使用 LuckyExcel 加载数据
+    LuckyExcel.transformExcelToLucky(blob, function(exportJson, luckysheetfile) {
+      if (exportJson.sheets == null || exportJson.sheets.length == 0) {
+        ElMessage.error('模板数据为空');
+        return;
+      }
+      
+      // 重新创建表格
+      window.luckysheet.destroy();
+      window.luckysheet.create({
+        container: 'luckysheet',
+        lang: 'zh',
+        showinfobar: false,
+        data: exportJson.sheets,
+        hook: getHookConfig()
+      });
 
-    window.luckysheet.create({
-      container: 'luckysheet',
-      lang: 'zh',
-      showinfobar: false,
-      data: exportJson.sheets,
-      title: exportJson.info.name,
-      userInfo: exportJson.info.name.creator,
-      hook: getHookConfig()
-    })
-  })
+      ElMessage.success('模板加载成功');
+      selected.value = ''; // 重置选择
+    });
+
+  } catch (error) {
+    console.error('加载模板失败:', error);
+    ElMessage.error('加载模板失败');
+  } finally {
+    isLoading.value = false;
+    isMaskShow.value = false; // 隐藏加载提示
+  }
 }
+
 /**
  * 导出Excel
  */
@@ -388,27 +677,181 @@ onMounted(() => {
   })
 })
 
-const loadData = (_fromPage,_docInstanceid,_data) => {
-  fromPage.value = _fromPage
-  docInstanceid.value = _docInstanceid
-  console.log('docInstanceid',docInstanceid.value)  
-  var sheetData = _data ? JSON.parse(_data) : [];
-  console.log('sheetData',sheetData.length)
-  if(sheetData && sheetData.length > 0){
-    window.luckysheet.destroy()
+const loadData = (_fromPage, _docInstanceid, _data) => {
+  fromPage.value = _fromPage;
+  docInstanceid.value = _docInstanceid;
+  console.log('docInstanceid', docInstanceid.value);
+
+  let sheetData = [];
+  if (_data) {
+    try {
+      // 检查数据是否已经是对象
+      if (typeof _data === 'object') {
+        sheetData = _data;
+      } else {
+        // 尝试解析 JSON 字符串
+        sheetData = JSON.parse(_data);
+      }
+    } catch (error) {
+      console.error('解析数据失败:', error);
+      ElMessage.warning('加载数据格式有误');
+      // 使用空数组作为默认数据
+      sheetData = [];
+    }
+  }
+
+  console.log('sheetData', sheetData.length);
+  
+  // 确保 sheetData 是数组
+  if (Array.isArray(sheetData) && sheetData.length > 0) {
+    window.luckysheet.destroy();
     window.luckysheet.create({
       container: 'luckysheet',
       lang: 'zh',
       showinfobar: false,
       data: sheetData,
       hook: getHookConfig()
-    })
+    });
+  } else {
+    // 如果没有数据，创建空表格
+    window.luckysheet.destroy();
+    window.luckysheet.create({
+      container: 'luckysheet',
+      lang: 'zh',
+      showinfobar: false,
+      hook: getHookConfig()
+    });
   }
 }
 
 defineExpose({
   loadData // 暴露 loadData 方法
 })
+
+// 添加生成单个月份排期的函数
+const generateMonthSchedule = async (startDate, endDate, startCol) => {
+  const dateRow = findDateHeaderRow();
+  const sheetData = window.luckysheet.getSheetData();
+  
+  // 获取这个月的所有日期
+  const dates = [];
+  const current = new Date(startDate);
+  const end = new Date(endDate);
+  
+  while (current <= end && current.getMonth() === new Date(startDate).getMonth()) {
+    dates.push(new Date(current));
+    current.setDate(current.getDate() + 1);
+  }
+
+  // 设置月份标题
+  const year = dates[0].getFullYear();
+  const month = dates[0].getMonth() + 1;
+  window.luckysheet.setCellValue(dateRow - 1, startCol, `${year}年${month}月`);
+
+  // 处理该月的每一天
+  const weekendCols = [];
+  dates.forEach((date, index) => {
+    const col = startCol + index;
+    const day = date.getDate();
+
+    // 设置日期
+    window.luckysheet.setCellValue(dateRow, col, day);
+
+    // 记录周末列
+    if (date.getDay() === 0 || date.getDay() === 6) {
+      weekendCols.push(col);
+    }
+  });
+
+  // 设置周末列的背景色
+  weekendCols.forEach(col => {
+    window.luckysheet.setRangeFormat("bg", "#072fa8", {
+      range: [{
+        row: [dateRow, sheetData.length - 1],
+        column: [col, col]
+      }]
+    });
+  });
+
+  // 刷新显示
+  window.luckysheet.refresh();
+
+  // 返回下一个月的起始列和日期
+  return {
+    nextCol: startCol + dates.length,
+    nextDate: current.toISOString().split('T')[0],
+    datesGenerated: dates.length
+  };
+};
+
+// 修改主生成排期函数
+const generateSchedule = async () => {
+  if (!startDate.value || !endDate.value) {
+    ElMessage.warning('请选择开始和结束日期');
+    return;
+  }
+
+  isGenerating.value = true;
+
+  try {
+    const dateRow = findDateHeaderRow();
+    if (dateRow === -1) {
+      throw new Error('未找到"工序＼日期"行');
+    }
+
+    const sheetData = window.luckysheet.getSheetData();
+    if (!sheetData) {
+      throw new Error('无法获取表格数据');
+    }
+
+    const startCol = 3;
+    
+    // 先清除所有列的背景色和数据
+    for (let col = startCol; col < startCol + 100; col++) {
+      window.luckysheet.setRangeFormat("bg", null, {
+        range: [{
+          row: [dateRow, sheetData.length - 1],
+          column: [col, col]
+        }]
+      });
+      window.luckysheet.setCellValue(dateRow - 1, col, '');
+      window.luckysheet.setCellValue(dateRow, col, '');
+    }
+
+    let currentStartDate = startDate.value;
+    let currentCol = startCol;
+    let totalDays = 0;
+
+    // 逐月生成排期
+    while (currentStartDate <= endDate.value) {
+      const result = await generateMonthSchedule(
+        currentStartDate,
+        endDate.value,
+        currentCol
+      );
+
+      totalDays += result.datesGenerated;
+      
+      // 如果已经处理完所有日期，退出循环
+      if (result.nextDate > endDate.value) break;
+
+      // 更新下一月的起始位置和日期
+      currentCol = result.nextCol;
+      currentStartDate = result.nextDate;
+
+      // 给UI时间响应
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+
+    ElMessage.success(`已生成 ${totalDays} 天的排期`);
+
+  } catch (error) {
+    console.error('生成排期失败:', error);
+    ElMessage.error(error.message || '生成排期失败');
+  } finally {
+    isGenerating.value = false;
+  }
+};
 
 </script>
 
@@ -502,4 +945,68 @@ defineExpose({
   box-shadow: 0 0 0 2px rgba(64,158,255,.2);
 }
 
+.el-date-picker {
+  margin-right: 10px;
+}
+
+.el-button {
+  height: 32px;
+  line-height: 32px;
+  padding: 0 15px;
+}
+
+.custom-button {
+  height: 32px;
+  padding: 0 15px;
+  font-size: 14px;
+  border-radius: 4px;
+  border: 1px solid #dcdfe6;
+  background-color: #fff;
+  color: #606266;
+  transition: all 0.3s;
+}
+
+.custom-button:hover {
+  color: #409eff;
+  border-color: #c6e2ff;
+  background-color: #ecf5ff;
+}
+
+.button-group {
+  display: flex;
+  gap: 10px;
+}
+
+.loading-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(255, 255, 255, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+}
+
+.loading-icon {
+  font-size: 24px;
+  margin-right: 10px;
+  animation: rotating 2s linear infinite;
+}
+
+.loading-text {
+  font-size: 16px;
+  color: #606266;
+}
+
+@keyframes rotating {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
 </style>
