@@ -21,8 +21,8 @@
 <!--        <module>yicheng-module-mp</module>-->
 <!--        <module>yicheng-module-pay</module>-->
 <!--        <module>yicheng-module-mall</module>-->
-        <module>yicheng-module-crm</module>
-        <module>yicheng-module-erp</module>
+<!--        <module>yicheng-module-crm</module>-->
+<!--        <module>yicheng-module-erp</module>-->
 <!--        <module>yicheng-module-ai</module>-->
 <!--        <module>yicheng-module-iot</module>-->
     </modules>

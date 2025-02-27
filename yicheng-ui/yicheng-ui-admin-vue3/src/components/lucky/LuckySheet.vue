@@ -101,6 +101,7 @@ v-if="fromPage=='1' || fromPage == '2'"
 
 <script setup>
 import { ref, onMounted, defineProps,defineEmits, toRefs } from 'vue'
+import { Loading } from '@element-plus/icons-vue'
 import { exportExcel } from './export'
 import LuckyExcel from 'luckyexcel'
 import { DocApi } from '@/api/system/doc'
@@ -187,6 +188,16 @@ const fileInput = ref(null)
 
 // 添加加载状态
 const isLoading = ref(false)
+
+/**
+ * 日期信息对象结构
+ * @typedef {Object} DateInfo
+ * @property {number} date - 日期
+ * @property {number} month - 月份
+ * @property {number} year - 年份
+ * @property {boolean} isMonthStart - 是否是月初
+ * @property {string} monthTitle - 月份标题
+ */
 
 // 触发文件上传
 const triggerUpload = () => {
@@ -572,10 +583,7 @@ const downloadExcel = () => {
  * 保存文档
  */
 const saveDocAndClose = async () => {
-  console.info('saveDocAndClose');
-  console.info(props.docId);
-  console.info(docInstanceid.value);
-  console.info(props.processKey);
+ 
 
   try {
     const sheets = window.luckysheet.getAllSheets();
@@ -592,13 +600,14 @@ const saveDocAndClose = async () => {
       processKey: props.processKey
     };
 
-    console.info(docData.id);
+    
     if (docData.id && docData.id != '') {
       const response = await DocApi.updateDoc(docData);
       console.log('response', response);
       if (response || response > 0) {
         ElMessage.success('更新成功');
       }
+      
     } else {
       const response = await DocApi.createDoc(docData);
       console.log('response', response);
@@ -680,7 +689,7 @@ onMounted(() => {
 const loadData = (_fromPage, _docInstanceid, _data) => {
   fromPage.value = _fromPage;
   docInstanceid.value = _docInstanceid;
-  console.log('docInstanceid', docInstanceid.value);
+
 
   let sheetData = [];
   if (_data) {
@@ -700,7 +709,7 @@ const loadData = (_fromPage, _docInstanceid, _data) => {
     }
   }
 
-  console.log('sheetData', sheetData.length);
+  
   
   // 确保 sheetData 是数组
   if (Array.isArray(sheetData) && sheetData.length > 0) {
@@ -728,69 +737,14 @@ defineExpose({
   loadData // 暴露 loadData 方法
 })
 
-// 添加生成单个月份排期的函数
-const generateMonthSchedule = async (startDate, endDate, startCol) => {
-  const dateRow = findDateHeaderRow();
-  const sheetData = window.luckysheet.getSheetData();
-  
-  // 获取这个月的所有日期
-  const dates = [];
-  const current = new Date(startDate);
-  const end = new Date(endDate);
-  
-  while (current <= end && current.getMonth() === new Date(startDate).getMonth()) {
-    dates.push(new Date(current));
-    current.setDate(current.getDate() + 1);
-  }
-
-  // 设置月份标题
-  const year = dates[0].getFullYear();
-  const month = dates[0].getMonth() + 1;
-  window.luckysheet.setCellValue(dateRow - 1, startCol, `${year}年${month}月`);
-
-  // 处理该月的每一天
-  const weekendCols = [];
-  dates.forEach((date, index) => {
-    const col = startCol + index;
-    const day = date.getDate();
-
-    // 设置日期
-    window.luckysheet.setCellValue(dateRow, col, day);
-
-    // 记录周末列
-    if (date.getDay() === 0 || date.getDay() === 6) {
-      weekendCols.push(col);
-    }
-  });
-
-  // 设置周末列的背景色
-  weekendCols.forEach(col => {
-    window.luckysheet.setRangeFormat("bg", "#072fa8", {
-      range: [{
-        row: [dateRow, sheetData.length - 1],
-        column: [col, col]
-      }]
-    });
-  });
-
-  // 刷新显示
-  window.luckysheet.refresh();
-
-  // 返回下一个月的起始列和日期
-  return {
-    nextCol: startCol + dates.length,
-    nextDate: current.toISOString().split('T')[0],
-    datesGenerated: dates.length
-  };
-};
-
-// 修改主生成排期函数
+// 修改生成排期函数
 const generateSchedule = async () => {
   if (!startDate.value || !endDate.value) {
     ElMessage.warning('请选择开始和结束日期');
     return;
   }
 
+  const startTime = performance.now();
   isGenerating.value = true;
 
   try {
@@ -799,51 +753,79 @@ const generateSchedule = async () => {
       throw new Error('未找到"工序＼日期"行');
     }
 
-    const sheetData = window.luckysheet.getSheetData();
-    if (!sheetData) {
-      throw new Error('无法获取表格数据');
-    }
-
     const startCol = 3;
     
-    // 先清除所有列的背景色和数据
-    for (let col = startCol; col < startCol + 100; col++) {
-      window.luckysheet.setRangeFormat("bg", null, {
-        range: [{
-          row: [dateRow, sheetData.length - 1],
-          column: [col, col]
-        }]
-      });
-      window.luckysheet.setCellValue(dateRow - 1, col, '');
-      window.luckysheet.setCellValue(dateRow, col, '');
-    }
+    // 预计算所有日期信息
+    const dateInfos = [];
+    let currentDate = new Date(startDate.value);
+    const endDateObj = new Date(endDate.value);
+    let lastMonth = -1;
 
-    let currentStartDate = startDate.value;
-    let currentCol = startCol;
-    let totalDays = 0;
-
-    // 逐月生成排期
-    while (currentStartDate <= endDate.value) {
-      const result = await generateMonthSchedule(
-        currentStartDate,
-        endDate.value,
-        currentCol
-      );
-
-      totalDays += result.datesGenerated;
+    // 一次性计算所有日期信息
+    while (currentDate <= endDateObj) {
+      const year = currentDate.getFullYear();
+      const month = currentDate.getMonth() + 1;
+      const date = currentDate.getDate();
+      const isMonthStart = lastMonth !== month;
       
-      // 如果已经处理完所有日期，退出循环
-      if (result.nextDate > endDate.value) break;
+      if (isMonthStart) {
+        lastMonth = month;
+      }
 
-      // 更新下一月的起始位置和日期
-      currentCol = result.nextCol;
-      currentStartDate = result.nextDate;
+      dateInfos.push({
+        date,
+        month,
+        year,
+        isMonthStart,
+        monthTitle: isMonthStart ? `${year}年${month}月` : ''
+      });
 
-      // 给UI时间响应
-      await new Promise(resolve => setTimeout(resolve, 100));
+      currentDate.setDate(currentDate.getDate() + 1);
     }
 
-    ElMessage.success(`已生成 ${totalDays} 天的排期`);
+    // 批量设置单元格值
+    const updates = [];
+    let currentCol = startCol;
+
+    // 收集所有需要更新的单元格
+    dateInfos.forEach((info) => {
+      // 如果是月初，添加月份标题
+      if (info.isMonthStart) {
+        updates.push({
+          row: dateRow - 1,
+          col: currentCol,
+          value: info.monthTitle
+        });
+      }
+
+      // 添加日期
+      updates.push({
+        row: dateRow,
+        col: currentCol,
+        value: info.date
+      });
+
+      currentCol++;
+    });
+
+    // 批量更新单元格
+    const batchSize = 50; // 每批处理50个单元格
+    for (let i = 0; i < updates.length; i += batchSize) {
+      const batch = updates.slice(i, i + batchSize);
+      batch.forEach(({ row, col, value }) => {
+        window.luckysheet.setCellValue(row, col, value);
+      });
+      
+      // 每批次后给UI一点时间响应
+      if (i + batchSize < updates.length) {
+        await new Promise(resolve => setTimeout(resolve, 0));
+      }
+    }
+
+    window.luckysheet.refresh(); // 最后刷新一次
+
+    console.log('总耗时:', Math.round(performance.now() - startTime), 'ms');
+    ElMessage.success(`已生成 ${dateInfos.length} 天的排期`);
 
   } catch (error) {
     console.error('生成排期失败:', error);

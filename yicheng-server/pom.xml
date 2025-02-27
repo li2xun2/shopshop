@@ -87,19 +87,19 @@
 <!--            <version>${revision}</version>-->
 <!--        </dependency>-->
 
-<!--         CRM 相关模块。默认注释，保证编译速度-->
-        <dependency>
-            <groupId>cn.com.wucheer</groupId>
-            <artifactId>yicheng-module-crm-biz</artifactId>
-            <version>${revision}</version>
-        </dependency>
+<!--&lt;!&ndash;         CRM 相关模块。默认注释，保证编译速度&ndash;&gt;-->
+<!--        <dependency>-->
+<!--            <groupId>cn.com.wucheer</groupId>-->
+<!--            <artifactId>yicheng-module-crm-biz</artifactId>-->
+<!--            <version>${revision}</version>-->
+<!--        </dependency>-->
 
-<!--         ERP 相关模块。默认注释，保证编译速度-->
-        <dependency>
-            <groupId>cn.com.wucheer</groupId>
-            <artifactId>yicheng-module-erp-biz</artifactId>
-            <version>${revision}</version>
-        </dependency>
+<!--&lt;!&ndash;         ERP 相关模块。默认注释，保证编译速度&ndash;&gt;-->
+<!--        <dependency>-->
+<!--            <groupId>cn.com.wucheer</groupId>-->
+<!--            <artifactId>yicheng-module-erp-biz</artifactId>-->
+<!--            <version>${revision}</version>-->
+<!--        </dependency>-->
 
         <!-- AI 大模型相关模块。默认注释，保证编译速度 -->
 <!--        <dependency>-->
