@@ -144,7 +144,7 @@ const selected = ref('')
 const jsonData = ref({})
 const options = ref([
   {
-    text: '风冷计划自动排期.xlsx',
+    text: '水冷计划.xlsx',
     value: 'http://www.wucheer.com.cn/luckysheet/templetes/shuilengjihua.xlsx'
   },
   {
