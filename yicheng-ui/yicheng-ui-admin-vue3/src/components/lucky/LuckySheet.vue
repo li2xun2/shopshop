@@ -455,6 +455,79 @@ async function fetchAndFillProjectDetails(projectNumber, row) {
 
             const formatDate = (dateString) => dateString ? dateString.split(' ')[0] : '';
 
+            // 查找入库日期行
+            const sheetData = window.luckysheet.getSheetData();
+            let storageRow = -1;
+            for (let r = 0; r < sheetData.length; r++) {
+                if (sheetData[r] && sheetData[r][0] && 
+                    sheetData[r][0].v && 
+                    sheetData[r][0].v.toString().includes('入库')) {
+                    storageRow = r;
+                    break;
+                }
+            }
+
+            // 如果找到入库行，查找第一个数字及其对应日期
+            let storageDate = '';
+            if (storageRow !== -1) {
+                // 遍历入库行找到第一个数字
+                for (let c = 1; c < sheetData[storageRow].length; c++) {
+                    const cell = sheetData[storageRow][c];
+                    if (cell && cell.v && !isNaN(cell.v)) {
+                        // 找到数字后，获取该列第二行的日期
+                        const dateCell = sheetData[1][c];  // 获取第二行的单元格
+                        if (dateCell && dateCell.v && !isNaN(dateCell.v)) {
+                            const day = parseInt(dateCell.v);  // 从第二行获取日期
+                            const config = window.luckysheet.getConfig();
+                            const merges = config.merge || {};
+                            
+                            // 获取该列的第一行单元格
+                            const topCell = sheetData[0][c];
+                            const leftCell = sheetData[0][c-1];
+                            
+                            // 检查是否是合并单元格
+                            let yearMonth = '';
+                            for (let key in merges) {
+                                const merge = merges[key];
+                                if (merge.r === 0 && c >= merge.c && c <= merge.c + merge.cs - 1) {
+                                    // 在合并单元格范围内
+                                    yearMonth = sheetData[merge.r][merge.c].v;
+                                    break;
+                                }
+                            }
+
+                            // 如果不是合并单元格，检查三种情况
+                            if (!yearMonth) {
+                                if (topCell && topCell.v && topCell.v.toString().includes('年')) {
+                                    // 情况1：日期正上方有年月
+                                    yearMonth = topCell.v;
+                                } else if (leftCell && !leftCell.v && c > 1) {
+                                    // 情况2：左边格子为空，使用再左边的年月
+                                    for (let i = c - 2; i >= 0; i--) {
+                                        if (sheetData[0][i] && sheetData[0][i].v && sheetData[0][i].v.toString().includes('年')) {
+                                            yearMonth = sheetData[0][i].v;
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+
+                            // 解析年月
+                            if (yearMonth) {
+                                const matches = yearMonth.match(/(\d{4})年(\d{1,2})月/);
+                                if (matches) {
+                                    const year = matches[1];
+                                    const month = matches[2].padStart(2, '0');
+                                    const dayStr = day.toString().padStart(2, '0');
+                                    storageDate = `${year}-${month}-${dayStr}`;
+                                }
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+
             const nextProjectRow = getNextProjectRow(row);
             const availableRows = nextProjectRow - row - 1;
 
@@ -470,7 +543,7 @@ async function fetchAndFillProjectDetails(projectNumber, row) {
                     apiData.paintColor,
                     apiData.paintThickness,
                     formatDate(apiData.deliveryDate),
-                    ''
+                    storageDate // 使用找到的入库日期
                 ];
 
                 const rowsToFill = Math.min(availableRows, dataToFill.length);
@@ -482,7 +555,6 @@ async function fetchAndFillProjectDetails(projectNumber, row) {
             window.luckysheet.refresh();
         } else {
             ElMessage.warning('⚠️ 获取工程编号详情为空！'+projectNumber);
-           
         }
     } catch (error) {
         console.error('获取工程编号详情失败:', error);
