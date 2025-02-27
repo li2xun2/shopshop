@@ -137,7 +137,7 @@ const emit = defineEmits(['callParentMethod', 'project-number-change'])
 
 const docInstanceid = ref('')
 
-const fromPage = ref('1')//1-创建文档，2-编辑文档，3-查看文档
+const fromPage = ref('1')//1-创建文档，2-编辑文档，3-查看文档 1
 
 const isMaskShow = ref(false)
 const selected = ref('')
