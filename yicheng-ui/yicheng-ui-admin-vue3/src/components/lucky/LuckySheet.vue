@@ -310,7 +310,7 @@ const getHookConfig = () => ({
       if (actualValue !== oldValue?.v) {
         try {
           const searchResponse = await WaterCoolingProgramApi.getWaterCoolingCodeListProgramByCode(actualValue);
-          
+          console.log('searchResponse', searchResponse);
           if (searchResponse && searchResponse.length > 0) {
             const cellInfo = {
               row: r,

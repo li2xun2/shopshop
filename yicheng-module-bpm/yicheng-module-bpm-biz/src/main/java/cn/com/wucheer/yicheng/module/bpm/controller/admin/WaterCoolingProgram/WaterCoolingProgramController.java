@@ -28,7 +28,8 @@ public class WaterCoolingProgramController {
 
     @GetMapping("/waterCoolingCodeListProgramByCode")
     public CommonResult<List<String>> waterCoolingIdProgramById(@Parameter(description = "工程编号") @RequestParam String code) {
-        return success(waterCoolingProgramService.waterCoolingIdProgramById(code));
+        List<String> strings = waterCoolingProgramService.waterCoolingIdProgramById(code);
+        return success(strings);
     }
 
 

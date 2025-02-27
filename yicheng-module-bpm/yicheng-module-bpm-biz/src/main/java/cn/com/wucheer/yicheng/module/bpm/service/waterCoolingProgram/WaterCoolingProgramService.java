@@ -9,7 +9,9 @@ import java.util.List;
 
 @DataSource(value = DataSourceType.SLAVE)
 public interface WaterCoolingProgramService {
-    WaterCoolingProgramRespVo getWaterCoolingProgramByCode(String code);
+    WaterCoolingProgramRespVo getWaterCoolingProgramByCode(String code );
 
     List<String> waterCoolingIdProgramById(String code);
+
+
 }
