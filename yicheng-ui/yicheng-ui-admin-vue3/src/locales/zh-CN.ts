@@ -194,7 +194,7 @@ export default {
     sunday: '周日'
   },
   workplace: {
-    welcome: '你好',
+    welcome: '您好',
     happyDay: '祝你开心每一天!',
     toady: '今日晴',
     notice: '通知公告',
