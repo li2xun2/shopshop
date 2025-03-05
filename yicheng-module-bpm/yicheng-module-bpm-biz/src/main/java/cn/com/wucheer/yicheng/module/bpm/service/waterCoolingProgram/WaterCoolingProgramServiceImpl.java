@@ -29,7 +29,7 @@ public class WaterCoolingProgramServiceImpl implements WaterCoolingProgramServic
         String sql = """
         SELECT
             smso.id,
-            smso.OrderByQtyPU AS quantity,
+           cp.DescFlexField_PrivateDescSeg17 as quantity,
             cim.SPECS AS model,
             smso.DescFlexField_PrivateDescSeg17 AS manufactureNumber,
             ccst.name AS orderUnit,
