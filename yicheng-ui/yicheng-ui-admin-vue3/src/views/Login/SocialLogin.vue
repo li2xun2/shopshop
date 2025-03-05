@@ -198,9 +198,9 @@ const loginData = reactive({
   captchaEnable: import.meta.env.VITE_APP_CAPTCHA_ENABLE !== 'false',
   tenantEnable: import.meta.env.VITE_APP_TENANT_ENABLE !== 'false',
   loginForm: {
-    tenantName: '悟诚信息',
-    username: 'admin',
-    password: 'admin123',
+    tenantName: '新胜',
+    username: '',
+    password: '',
     captchaVerification: '',
     rememberMe: false
   }

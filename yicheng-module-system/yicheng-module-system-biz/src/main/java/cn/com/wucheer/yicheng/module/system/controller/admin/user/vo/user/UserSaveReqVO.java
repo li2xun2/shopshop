@@ -23,8 +23,8 @@ public class UserSaveReqVO {
 
     @Schema(description = "用户账号", requiredMode = Schema.RequiredMode.REQUIRED, example = "yicheng")
     @NotBlank(message = "用户账号不能为空")
-    @Pattern(regexp = "^[a-zA-Z0-9]{4,30}$", message = "用户账号由 数字、字母 组成")
-    @Size(min = 4, max = 30, message = "用户账号长度为 4-30 个字符")
+    @Pattern(regexp = "^[a-zA-Z0-9]{2,30}$", message = "用户账号由 数字、字母 组成")
+    @Size(min = 2, max = 30, message = "用户账号长度为 2-30 个字符")
     @DiffLogField(name = "用户账号")
     private String username;
 
@@ -45,7 +45,7 @@ public class UserSaveReqVO {
     @DiffLogField(name = "岗位", function = PostParseFunction.NAME)
     private Set<Long> postIds;
 
-    @Schema(description = "用户邮箱", example = "yicheng@iocoder.cn")
+    @Schema(description = "用户邮箱", example = "yicheng@xxxx.cn")
     @Email(message = "邮箱格式不正确")
     @Size(max = 50, message = "邮箱长度不能超过 50 个字符")
     @DiffLogField(name = "用户邮箱")
@@ -60,7 +60,7 @@ public class UserSaveReqVO {
     @DiffLogField(name = "用户性别", function = SexParseFunction.NAME)
     private Integer sex;
 
-    @Schema(description = "用户头像", example = "https://www.iocoder.cn/xxx.png")
+    @Schema(description = "用户头像", example = "https://www.xxx.cn/xxx.png")
     @DiffLogField(name = "用户头像")
     private String avatar;
 

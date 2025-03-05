@@ -1,6 +1,6 @@
 <template>
-  <div>
-    <el-card shadow="never">
+  <div class="h-screen flex flex-col">
+    <el-card shadow="never" class="flex-shrink-0">
       <el-skeleton :loading="loading" animated>
         <el-row :gutter="16" justify="space-between">
           <el-col :xl="12" :lg="12" :md="12" :sm="24" :xs="24">
@@ -40,141 +40,41 @@
                   :start-val="0"
                   :end-val="totalSate.todo"
                   :duration="2600"
-                  @click="totalSate.todo > 0 ? $router.push('/task/todo') : null"
+                  @click="totalSate.todo > 0 ? $router.push('/todo') : null"
                 />
               </div>
               <el-divider direction="vertical" border-style="dashed" />
-              <div v-if="false"  class="px-8px text-right">
-                <div class="mb-16px text-14px text-gray-400">{{ t('workplace.access') }}</div>
-                <CountTo
-                  class="text-20px"
-                  :start-val="0"
-                  :end-val="totalSate.access"
-                  :duration="2600"
-                />
-              </div>
+              
             </div>
           </el-col>
         </el-row>
       </el-skeleton>
     </el-card>
-  </div>
 
-  <el-row class="mt-8px" :gutter="8" justify="space-between">
-    <el-col :xl="16" :lg="16" :md="24" :sm="24" :xs="24" class="mb-8px">
-      <el-card shadow="never">
-        <template #header>
-          <div class="h-3 flex justify-between">
-            <span>悟诚自研产品</span>
-            <el-link
-              type="primary"
-              :underline="false"
-              href="https://github.com/yichengcode"
-              target="_blank"
-            >
-              {{ t('action.more') }}
-            </el-link>
-          </div>
-        </template>
-        <el-skeleton :loading="loading" animated>
-          <el-row>
-            <el-col
-              v-for="(item, index) in projects"
-              :key="`card-${index}`"
-              :xl="8"
-              :lg="8"
-              :md="8"
-              :sm="24"
-              :xs="24"
-            >
-              <el-card shadow="hover" class="mr-5px mt-5px">
-                <div class="flex items-center">
-                  <Icon :icon="item.icon" :size="25" class="mr-8px" />
-                  <span class="text-16px">{{ item.name }}</span>
-                </div>
-                <div class="mt-12px text-9px text-gray-400">{{ t(item.message) }}</div>
-                <div class="mt-12px flex justify-between text-12px text-gray-400">
-                  <span>{{ item.personal }}</span>
-                  <span>{{ formatTime(item.time, 'yyyy-MM-dd') }}</span>
-                </div>
-              </el-card>
-            </el-col>
-          </el-row>
-        </el-skeleton>
-      </el-card>
-
-      <el-card shadow="never" class="mt-8px">
-        <el-skeleton :loading="loading" animated>
-          <el-row :gutter="20" justify="space-between">
-            <el-col :xl="10" :lg="10" :md="24" :sm="24" :xs="24">
-              <el-card shadow="hover" class="mb-8px">
-                <el-skeleton :loading="loading" animated>
-                  <Echart :options="pieOptionsData" :height="280" />
-                </el-skeleton>
-              </el-card>
-            </el-col>
-            <el-col :xl="14" :lg="14" :md="24" :sm="24" :xs="24">
-              <el-card shadow="hover" class="mb-8px">
-                <el-skeleton :loading="loading" animated>
-                  <Echart :options="barOptionsData" :height="280" />
-                </el-skeleton>
-              </el-card>
-            </el-col>
-          </el-row>
-        </el-skeleton>
-      </el-card>
-
-    </el-col>
-    <el-col :xl="8" :lg="8" :md="24" :sm="24" :xs="24" class="mb-8px">
-      <el-card shadow="never">
-        <template #header>
-          <div class="h-3 flex justify-between">
-            <span>{{ t('workplace.shortcutOperation') }}</span>
-          </div>
-        </template>
-        <el-skeleton :loading="loading" animated>
-          <el-row>
-            <el-col v-for="item in shortcut" :key="`team-${item.name}`" :span="8" class="mb-8px">
-              <div class="flex items-center">
-                <Icon :icon="item.icon" class="mr-8px" />
-                <el-link type="default" :underline="false" :href="`${item.url}`" target="_blank">
-                  {{ item.name }}
-                </el-link>
-              </div>
-            </el-col>
-          </el-row>
-        </el-skeleton>
-      </el-card>
-      <el-card shadow="never" class="mt-8px">
-        <template #header>
-          <div class="h-3 flex justify-between">
-            <span>{{ t('workplace.notice') }}</span>
-            <el-link type="primary" :underline="false">{{ t('action.more') }}</el-link>
-          </div>
-        </template>
-        <el-skeleton :loading="loading" animated>
-          <div v-for="(item, index) in notice" :key="`dynamics-${index}`">
-            <div class="flex items-center">
-              <el-avatar :src="avatar" :size="35" class="mr-16px">
-                <img src="@/assets/imgs/avatar.gif" alt="" />
-              </el-avatar>
-              <div>
-                <div class="text-14px">
-                  <Highlight :keys="item.keys.map((v) => t(v))">
-                    {{ item.type }} : {{ item.title }}
-                  </Highlight>
-                </div>
-                <div class="mt-16px text-12px text-gray-400">
-                  {{ formatTime(item.date, 'yyyy-MM-dd') }}
-                </div>
-              </div>
+    <el-row class="mt-24px mb-24px" :gutter="24" justify="space-between">
+      <el-col :xl="24" :lg="24" :md="24" :sm="24" :xs="24" class="h-full">
+        <el-card shadow="never" class="h-full flex flex-col">
+          <template #header>
+            <div class="flex justify-between">
+              <span>{{ t('workplace.shortcutOperation') }}</span>
             </div>
-            <el-divider />
-          </div>
-        </el-skeleton>
-      </el-card>
-    </el-col>
-  </el-row>
+          </template>
+          <el-skeleton :loading="loading" animated class="flex-1 min-h-0 overflow-auto">
+            <el-row class="h-full">
+              <el-col v-for="item in shortcut" :key="`team-${item.name}`" :span="8">
+                <div class="flex items-center py-4">
+                  <Icon :icon="item.icon" class="mr-8px" />
+                  <el-link type="default" :underline="false" :href="`${item.url}`" target="_blank">
+                    {{ item.name }}
+                  </el-link>
+                </div>
+              </el-col>
+            </el-row>
+          </el-skeleton>
+        </el-card>
+      </el-col>
+    </el-row>
+  </div>
 </template>
 <script lang="ts" setup>
 import { set } from 'lodash-es'
@@ -305,34 +205,29 @@ let shortcut = reactive<Shortcut[]>([])
 const getShortcut = async () => {
   const data = [
     {
-      name: 'PMO系统',
+      name: '用友U9C',
       icon: 'akar-icons:github-fill',
-      url: 'http://pmo.ngrok.wucheer.com.cn/'
+      url: 'http://61.240.141.36:8200/U9C/'
     },
     {
-      name: '增宇CRM',
+      name: '悟诚MES',
       icon: 'logos:vue',
-      url: 'http://bdawbt001.gnway.org:8000/'
+      url: 'http://61.240.141.36:8892/'
     },
     {
-      name: '电子票夹',
+      name: '生产大屏',
       icon: 'vscode-icons:file-type-vite',
-      url: 'http://invoice.ngrok.wucheer.com.cn/'
+      url: 'http://61.240.141.36:9099/dashboard/auth/d4b666075194f44c4f30/'
     },
     {
-      name: '悟诚知识库',
+      name: 'PLM项目管理',
       icon: 'logos:angular-icon',
-      url: 'http://zsk.ngrok.wucheer.com.cn/'
+      url: 'http://61.240.141.61:8100'
     },
     {
-      name: '用友IKM',
+      name: 'DeepSeek',
       icon: 'logos:react',
-      url: 'https://ikm.yonyou.com/'
-    },
-    {
-      name: 'TAPD',
-      icon: 'logos:webpack',
-      url: 'https://www.tapd.cn/'
+      url: 'https://chat.deepseek.com/'
     }
   ]
   shortcut = Object.assign(shortcut, data)
