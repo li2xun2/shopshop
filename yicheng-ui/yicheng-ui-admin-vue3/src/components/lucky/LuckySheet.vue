@@ -40,7 +40,7 @@ v-if="fromPage=='1' || fromPage == '2'"
         >
           {{ isGenerating ? '生成中...' : '生成排期' }}
         </el-button>
-      </div>
+    </div>
       <el-button 
         class="custom-button" 
         @click="triggerUpload"
@@ -97,6 +97,45 @@ v-if="fromPage=='1' || fromPage == '2'"
     <el-icon class="loading-icon"><Loading /></el-icon>
     <span class="loading-text">{{ isGenerating ? '正在生成排期...' : '处理中...' }}</span>
   </div>
+
+  <!-- 添加 Dialog 组件 -->
+  <el-dialog
+    v-model="dialogVisible"
+    title="生产计划详情"
+    width="800px"
+    :close-on-click-modal="false"
+    class="custom-dialog"
+  >
+    <el-table 
+      v-loading="dialogLoading"
+      :data="tableData" 
+      style="width: 100%" 
+      max-height="500"
+    >
+      <el-table-column prop="spec" label="规格" min-width="150" show-overflow-tooltip>
+        <template #default="{ row }">
+          <el-tooltip :content="row.spec" placement="top" :show-after="500">
+            <div class="ellipsis-cell">{{ row.spec }}</div>
+          </el-tooltip>
+        </template>
+      </el-table-column>
+      <el-table-column prop="material" label="物料" min-width="150" show-overflow-tooltip>
+        <template #default="{ row }">
+          <el-tooltip :content="row.material" placement="top" :show-after="500">
+            <div class="ellipsis-cell">{{ row.material }}</div>
+          </el-tooltip>
+        </template>
+      </el-table-column>
+      <el-table-column prop="purchaseDate" label="采购日期" width="120" />
+      <el-table-column prop="requireDate" label="需求日期" width="120" />
+    </el-table>
+    <template #footer>
+      <span class="dialog-footer">
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="handleConfirm">确定</el-button>
+      </span>
+    </template>
+  </el-dialog>
 </template>
 
 <script setup>
@@ -108,8 +147,10 @@ import { DocApi } from '@/api/system/doc'
 import { useTagsViewStore } from '@/store/modules/tagsView'
 import { WaterCoolingProgramApi } from '@/api/bpm/WaterCoolingProgram/WaterCoolingProgram'
 
+import {getProcurementPlansBySpecs} from '@/api/bpm/ProcurementPlans/ProcurementPlans'
+
 import { useUserStore } from '@/store/modules/user'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 
 const props = defineProps({
   docId: {
@@ -189,6 +230,11 @@ const fileInput = ref(null)
 // 添加加载状态
 const isLoading = ref(false)
 
+// 添加响应式变量
+const dialogVisible = ref(false)
+const tableData = ref([])
+const dialogLoading = ref(false)
+
 /**
  * 日期信息对象结构
  * @typedef {Object} DateInfo
@@ -208,7 +254,7 @@ const triggerUpload = () => {
 const findDateHeaderRow = () => {
   const sheet = window.luckysheet.getSheetData();
   if (!sheet) return -1;
-  
+  console.log('Sheet data:', sheet); // 调试日志
   // 获取当前sheet的配置信息
   const config = window.luckysheet.getConfig();
   const merges = config.merge || {}; // 获取合并单元格信息
@@ -277,6 +323,294 @@ const formatNumber = (numStr) => {
     return String(parseInt(numStr));
 }
 
+// 修改查找标题行的函数
+const findTitleCell = () => {
+  const sheet = window.luckysheet.getSheetData();
+  if (!sheet) return null;
+  
+  // 获取当前sheet的配置信息
+  const config = window.luckysheet.getConfig();
+  const merges = config.merge || {}; // 获取合并单元格信息
+  
+  // 检查第一行是否包含标题
+  if (sheet[0]) {
+    // 先检查合并单元格（因为标题通常是合并的）
+    for (let key in merges) {
+      const merge = merges[key];
+      if (merge.r === 0 && // 在第一行
+          sheet[merge.r] && 
+          sheet[merge.r][merge.c] &&
+          sheet[merge.r][merge.c].v) {
+        // 输出找到的内容以便调试
+        console.log('Found merged cell content:', sheet[merge.r][merge.c].v);
+        if (typeof sheet[merge.r][merge.c].v === 'string' && 
+            sheet[merge.r][merge.c].v.includes('水冷却器生产计划')) {
+          return { row: 0, col: merge.c };
+        }
+      }
+    }
+
+    // 如果在合并单元格中没找到，检查普通单元格
+    for (let c = 0; c < sheet[0].length; c++) {
+      const cell = sheet[0][c];
+      // 输出找到的内容以便调试
+      if (cell && cell.v) {
+        console.log('Found cell content:', cell.v);
+        if (typeof cell.v === 'string' && cell.v.includes('水冷却器生产计划')) {
+          return { row: 0, col: c };
+        }
+      }
+    }
+  }
+  return null;
+};
+
+// 处理确认按钮点击
+const handleConfirm = () => {
+  dialogVisible.value = false
+  ElMessage({
+    type: 'success',
+    message: '操作已确认'
+  })
+}
+
+// 修改获取工程编号和规格型号的函数
+const getProjectAndSpec = () => {
+  const sheet = window.luckysheet.getSheetData()
+  console.log('开始获取数据，sheet:', sheet)
+  
+  if (!sheet) {
+    console.error('sheet数据为空')
+    return { error: 'sheet数据为空' }
+  }
+
+  const projectSpecs = []
+  const excludeColors = ['#FFFFFF', '#fff', '#FFF', 'white', '']
+  
+  const isValidColor = (color) => {
+    if (!color) return false
+    return !excludeColors.includes(color.toUpperCase())
+  }
+
+  // 获取年月信息的函数
+  const getYearMonth = (col) => {
+    const config = window.luckysheet.getConfig()
+    const merges = config.merge || {}
+    
+    for (let key in merges) {
+      const merge = merges[key]
+      if (merge.r === 0 && col >= merge.c && col < merge.c + merge.cs) {
+        return sheet[merge.r][merge.c]?.v
+      }
+    }
+    return sheet[0][col]?.v
+  }
+  
+  // 1. 先找到工序列表的起始行
+  let processStartRow = -1
+  const config = window.luckysheet.getConfig()
+  const merges = config.merge || {}
+  
+  // 检查合并单元格中的工序标题
+  for (let key in merges) {
+    const merge = merges[key]
+    // 检查第一行的合并单元格
+    if (merge.r === 0 && merge.c === 2) { // C列
+      const cellValue = sheet[merge.r][merge.c]?.v?.toString() || ''
+      console.log('检查合并单元格:', cellValue)
+      if (cellValue.includes('工序')) {
+        processStartRow = merge.r + merge.rs // 工序从合并单元格下一行开始
+        console.log('找到工序起始行:', processStartRow)
+        break
+      }
+    }
+  }
+
+  if (processStartRow === -1) {
+    console.error('未找到工序列表起始行')
+    return { error: '未找到工序列表' }
+  }
+
+  // 2. 遍历查找所有规格型号组
+  let currentRow = 0
+  while (currentRow < sheet.length) {
+    const firstColValue = sheet[currentRow]?.[0]?.v?.toString() || ''
+    console.log('检查行:', currentRow, '第一列值:', firstColValue)
+
+    if (firstColValue.includes('规格型号')) {
+      const specValue = sheet[currentRow][1]?.v
+      const projectNumber = sheet[currentRow - 2][1]?.v
+      
+      console.log('找到规格型号行:', {
+        row: currentRow,
+        specValue,
+        projectNumber,
+        firstColValue
+      })
+      
+      if (specValue && projectNumber) {
+        console.log('找到有效的规格型号组:', {
+          row: currentRow,
+          specValue,
+          projectNumber
+        })
+        
+        const validProcesses = []
+        
+        // 检查每个工序行
+        for (let processRow = processStartRow; processRow < processStartRow + 11; processRow++) {
+          const processName = sheet[processRow][2]?.v?.toString()
+          if (!processName) {
+            console.log('跳过空工序行:', processRow)
+            continue
+          }
+          
+          console.log('检查工序行:', {
+            row: processRow,
+            processName
+          })
+          
+          // 检查该行的所有单元格是否有非白色背景
+          for (let col = 3; col < sheet[processRow].length; col++) {
+            const cell = sheet[processRow][col]
+            const backgroundColor = cell?.bg || cell?.bgc
+            
+            if (backgroundColor && isValidColor(backgroundColor)) {
+              // 获取该列的年月和日期
+              const yearMonth = getYearMonth(col)
+              const day = sheet[1][col]?.v
+              
+              console.log('找到有效颜色的单元格:', {
+                process: processName,
+                row: processRow,
+                column: col,
+                yearMonth,
+                day,
+                backgroundColor
+              })
+
+              if (yearMonth && day) {
+                // 解析年月
+                const matches = yearMonth.toString().match(/(\d{4})年(\d{1,2})月/)
+                if (matches) {
+                  const year = matches[1]
+                  const month = matches[2].padStart(2, '0')
+                  const dayStr = day.toString().padStart(2, '0')
+                  const dateStr = `${year}-${month}-${dayStr}`
+                  
+                  validProcesses.push({
+                    process: processName,
+                    row: processRow,
+                    planDate: dateStr
+                  })
+                }
+              }
+              
+              break // 找到第一个有效颜色就停止
+            }
+          }
+        }
+
+        if (validProcesses.length > 0) {
+          projectSpecs.push({
+            projectNumber,
+            specValue,
+            validProcesses
+          })
+        } else {
+          console.log('未找到有效工序:', {
+            projectNumber,
+            specValue
+          })
+        }
+      }
+      
+      currentRow += 11
+    } else {
+      currentRow++
+    }
+  }
+
+  if (projectSpecs.length > 0) {
+    console.log('找到的规格型号组:', projectSpecs)
+    return projectSpecs
+  }
+
+  console.error('未找到任何有效数据')
+  return { error: '未找到任何有效的工程编号和规格型号' }
+}
+
+// 修改 fetchPlanDetails 函数
+const fetchPlanDetails = async () => {
+  try {
+    console.log('开始执行 fetchPlanDetails')
+    dialogLoading.value = true
+    
+    // 获取规格型号
+    const specsResult = getAllSpecsFromSheet()
+    if ('error' in specsResult) {
+      ElMessage.warning(specsResult.error)
+      return
+    }
+    console.log('获取到的规格型号:', specsResult)
+
+    // 调用接口获取物料信息
+    console.log('准备调用接口...')
+    WaterCoolingProgramApi.getProcurementPlansBySpecs(specsResult).then(responseData => {
+      console.log('接口返回数据:', responseData)
+    })
+
+    if (!Array.isArray(responseData)) {
+      console.error('接口返回数据格式错误')
+      ElMessage.error('获取生产计划详情失败')
+      return
+    }
+
+    // 处理每个返回的物料
+    const processedData = []
+    console.log('开始处理返回的数据，数据长度:', responseData.length)
+
+    for (const item of responseData) {
+      console.log('开始处理物料:', item)
+      
+      const colorBlockInfo = findMaterialColorBlock(
+        item.invName,
+        groupStartRow,
+        item.process
+      )
+      
+      console.log('颜色块查找结果:', {
+        material: item.invName,
+        process: item.process,
+        result: colorBlockInfo
+      })
+
+      if (colorBlockInfo) {
+        const processedItem = {
+          spec: item.spec,
+          material: item.invName,
+          process: item.process,
+          cycleTime: item.cycleTime,
+          purchaseDate: colorBlockInfo.formattedDate,
+          requireDate: item.deliveryDate
+        }
+        console.log('添加处理后的数据:', processedItem)
+        processedData.push(processedItem)
+      }
+    }
+
+    console.log('最终处理的数据:', processedData)
+    tableData.value = processedData
+
+  } catch (error) {
+    console.error('获取生产计划详情失败:', error)
+    ElMessage.error('获取生产计划详情失败')
+  } finally {
+    dialogLoading.value = false
+  }
+}
+
+// 修改 hook 配置
 const getHookConfig = () => ({
   cellUpdateBefore: async function (r, c, value, isRefresh) {
     // 阻止默认的验证提示
@@ -345,7 +679,31 @@ const getHookConfig = () => ({
         }
       }
     }
-  }
+  },
+
+  cellMousedown: async function(cell, position, sheet, ctx) {
+    if (position.r === 0 && position.c === 0) {
+      const config = window.luckysheet.getConfig();
+      const merges = config.merge || {};
+      
+      for (let key in merges) {
+        const merge = merges[key];
+        if (merge.r === 0 && merge.c === 0 && 
+            position.r >= merge.r && position.r < merge.r + merge.rs && 
+            position.c >= merge.c && position.c < merge.c + merge.cs) {
+          
+          // 显示对话框并加载数据
+          dialogVisible.value = true
+          await fetchPlanDetails()
+          return false
+        }
+      }
+    }
+    return true
+  },
+
+  cellEditBefore: undefined,
+  cellClick: undefined
 });
 
 /**
@@ -616,19 +974,41 @@ const selectExcel = async (url) => {
 
     // 使用 LuckyExcel 加载数据
     LuckyExcel.transformExcelToLucky(blob, function(exportJson, luckysheetfile) {
-      if (exportJson.sheets == null || exportJson.sheets.length == 0) {
+    if (exportJson.sheets == null || exportJson.sheets.length == 0) {
         ElMessage.error('模板数据为空');
         return;
-      }
-      
+    }
+
       // 重新创建表格
       window.luckysheet.destroy();
-      window.luckysheet.create({
+    window.luckysheet.create({
         container: 'luckysheet',
         lang: 'zh',
-        showinfobar: false,
-        data: exportJson.sheets,
-        hook: getHookConfig()
+      showinfobar: false,
+      data: exportJson.sheets,
+        hook: getHookConfig(),
+        created: function() {
+          // 为标题添加样式
+          const sheet = window.luckysheet.getSheetData();
+          const config = window.luckysheet.getConfig();
+          const merges = config.merge || {};
+          
+          for (let key in merges) {
+            const merge = merges[key];
+            if (merge.r === 0 && merge.c === 0) {  // A1 开始的合并单元格
+              window.luckysheet.setCellValue(0, 0, {
+                v: sheet[0][0]?.v,
+                fc: '#1890ff', // 文字颜色
+                un: 1,  // 下划线
+                ct: { // 添加鼠标悬停提示
+                  fa: '@',
+                  t: 's'
+                }
+              });
+              break;
+            }
+          }
+        }
       });
 
       ElMessage.success('模板加载成功');
@@ -749,13 +1129,38 @@ const close = () => {
 
 // !!! create luckysheet after mounted
 onMounted(() => {
-  window.luckysheet.destroy()
-  window.luckysheet.create({
-    container: 'luckysheet',
-    lang: 'zh',
-    showinfobar: false,
-    hook: getHookConfig()
-  })
+  window.luckysheet.destroy();
+    window.luckysheet.create({
+      container: 'luckysheet',
+      lang: 'zh',
+      showinfobar: false,
+    hook: getHookConfig(),
+    created: function() {
+      // 调试：打印第一行所有单元格的内容
+      const sheet = window.luckysheet.getSheetData();
+      if (sheet && sheet[0]) {
+        console.log('First row contents:');
+        sheet[0].forEach((cell, index) => {
+          if (cell && cell.v) {
+            console.log(`Cell ${index}:`, cell.v);
+          }
+        });
+      }
+
+      // 调试：打印 A1 单元格的内容
+      const config = window.luckysheet.getConfig();
+      const merges = config.merge || {};
+      
+      console.log('Checking A1 merged cell:');
+      for (let key in merges) {
+        const merge = merges[key];
+        if (merge.r === 0 && merge.c === 0) {
+          console.log('Found A1 merge:', merge);
+          console.log('Content:', sheet[merge.r][merge.c]?.v);
+        }
+      }
+    }
+  });
 })
 
 const loadData = (_fromPage, _docInstanceid, _data) => {
@@ -906,6 +1311,210 @@ const generateSchedule = async () => {
     isGenerating.value = false;
   }
 };
+
+// 添加新的函数来查找工序行
+const findProcessRow = () => {
+  const sheet = window.luckysheet.getSheetData()
+  const config = window.luckysheet.getConfig()
+  const merges = config.merge || {}
+  
+  // 查找合并单元格中包含"工序＼日期"的单元格
+  for (let key in merges) {
+    const merge = merges[key]
+    const cell = sheet[merge.r]?.[merge.c]
+    if (cell?.v && cell.v.toString().includes('工序') && cell.v.toString().includes('日期')) {
+      console.log('找到工序日期合并单元格:', merge)
+      return merge.r + merge.rs // 返回工序行的实际开始位置
+    }
+  }
+
+  // 如果没有找到合并单元格，尝试直接查找包含"工序"的单元格
+  for (let r = 0; r < sheet.length; r++) {
+    if (sheet[r]?.[0]?.v && sheet[r][0].v.toString().includes('工序')) {
+      console.log('找到工序行:', r)
+      return r
+    }
+  }
+
+  return -1
+}
+
+// 修改 getAllProcesses 函数，添加日志
+const getAllProcesses = () => {
+  const sheet = window.luckysheet.getSheetData()
+  const processes = []
+  
+  // 从第三行开始查找工序（跳过标题和日期行）
+  for (let r = 2; r < sheet.length; r++) {
+    const cell = sheet[r]?.[0] // 第一列
+    if (cell?.v && typeof cell.v === 'string' && !cell.v.includes('工程编号')) {
+      const process = {
+        row: r,
+        processName: cell.v
+      }
+      processes.push(process)
+      console.log('找到工序:', process)
+    }
+  }
+  
+  console.log('所有找到的工序:', processes)
+  return processes
+}
+
+// 修改 findMaterialColorBlock 函数，添加更多日志
+const findMaterialColorBlock = (material, groupStartRow, processName) => {
+  console.log('开始查找颜色块:', { material, groupStartRow, processName })
+  
+  const sheet = window.luckysheet.getSheetData()
+  const materialCol = 2 // C列
+  
+  // 获取所有工序
+  const processes = getAllProcesses()
+  const processRow = processes.find(p => p.processName === processName)?.row
+  
+  console.log('工序行信息:', {
+    processName,
+    foundRow: processRow,
+    allProcesses: processes
+  })
+
+  if (!processRow) {
+    console.warn('未找到对应工序行:', processName)
+    return null
+  }
+
+  // 在对应组的制造编号行查找（工程编号后3行）
+  const manufactureRow = groupStartRow + 3
+  const cell = sheet[manufactureRow][materialCol]
+  
+  console.log('检查物料单元格:', {
+    row: manufactureRow,
+    column: materialCol,
+    expectedMaterial: material,
+    foundValue: cell?.v
+  })
+
+  if (cell?.v === material) {
+    // 检查该行是否有颜色块
+    for (let c = 3; c < sheet[manufactureRow].length; c++) {
+      const colorCell = sheet[processRow][c]
+      console.log('检查颜色块:', {
+        row: processRow,
+        column: c,
+        cell: colorCell,
+        hasBackground: !!colorCell?.bg
+      })
+
+      if (colorCell?.bg) {
+        // 获取该列第二行的日期
+        const dateCell = sheet[1][c]
+        console.log('日期单元格:', {
+          row: 1,
+          column: c,
+          value: dateCell?.v,
+          isNumber: !isNaN(dateCell?.v)
+        })
+
+        if (dateCell && dateCell.v && !isNaN(dateCell.v)) {
+          const day = parseInt(dateCell.v)
+          
+          // 获取第一行的年月
+          let yearMonth = ''
+          for (let i = c; i >= 0; i--) {
+            const headerCell = sheet[0][i]
+            console.log('检查年月单元格:', {
+              column: i,
+              value: headerCell?.v,
+              type: typeof headerCell?.v
+            })
+
+            if (headerCell?.v && headerCell.v.toString().includes('年')) {
+              yearMonth = headerCell.v
+              console.log('找到年月:', {
+                yearMonth,
+                column: i,
+                originalValue: headerCell.v
+              })
+              break
+            }
+          }
+
+          if (yearMonth) {
+            const result = {
+              monthYear: yearMonth,
+              day,
+              process: processName,
+              formattedDate: `${yearMonth.match(/(\d{4})/)[1]}-${yearMonth.match(/年(\d{1,2})月/)[1].padStart(2, '0')}-${day.toString().padStart(2, '0')}`
+            }
+            console.log('找到完整日期信息:', result)
+            return result
+          }
+        }
+      }
+    }
+  }
+  
+  console.warn('未找到匹配的颜色块和日期:', { material, processName })
+  return null
+}
+
+// 修改获取规格型号的函数
+const getAllSpecsFromSheet = () => {
+  const sheet = window.luckysheet.getSheetData()
+  const specs = []
+  
+  // 遍历所有行，查找规格型号
+  for (let r = 0; r < sheet.length; r++) {
+    const firstCell = sheet[r]?.[0]
+    if (firstCell?.v && firstCell.v.toString().includes('规格型号')) {
+      console.log('找到规格型号行:', r)
+      // 获取该行第二列的值（B列）
+      const specValue = sheet[r][1]?.v
+      if (specValue) {
+        console.log('找到规格型号值:', specValue)
+        specs.push(specValue)
+      }
+    }
+  }
+
+  if (specs.length === 0) {
+    console.warn('未找到任何规格型号')
+    return { error: '未找到任何有效的规格型号' }
+  }
+
+  console.log('找到的所有规格型号:', specs)
+  return specs
+}
+
+// 添加新的函数来查找颜色块和日期
+const findColorBlockInGroup = (material, groupStartRow) => {
+  const sheet = window.luckysheet.getSheetData()
+  const materialCol = 2 // C列
+
+  // 在对应组的制造编号行查找（工程编号后3行）
+  const manufactureRow = groupStartRow + 3
+  const cell = sheet[manufactureRow][materialCol]
+  
+  if (cell?.v === material) {
+    // 检查该行是否有颜色块
+    for (let c = 3; c < sheet[manufactureRow].length; c++) {
+      const colorCell = sheet[manufactureRow][c]
+      if (colorCell?.bg) { // 有颜色块
+        // 获取日期信息
+        const monthYear = sheet[0][c]?.v
+        const day = sheet[1][c]?.v
+        if (monthYear && day) {
+          return {
+            monthYear,
+            day
+          }
+        }
+      }
+    }
+  }
+  
+  return null
+}
 
 </script>
 
@@ -1062,5 +1671,66 @@ const generateSchedule = async () => {
   to {
     transform: rotate(360deg);
   }
+}
+
+.custom-dialog {
+  min-width: 800px !important;
+}
+
+.custom-dialog .el-message-box__content {
+  padding: 20px;
+  max-height: 600px;
+  overflow-y: auto;
+}
+
+.custom-dialog .el-message-box__header {
+  padding: 15px 20px;
+  background-color: #f5f7fa;
+  border-bottom: 1px solid #dcdfe6;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.custom-dialog table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 20px;
+  table-layout: fixed;
+}
+
+.custom-dialog th,
+.custom-dialog td {
+  padding: 10px;
+  border: 1px solid #dcdfe6;
+  text-align: center;
+  position: relative;
+}
+
+.custom-dialog th {
+  background-color: #f5f7fa;
+  font-weight: 600;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.custom-dialog td > div {
+  position: relative;
+}
+
+.custom-dialog td > div:hover {
+  color: #409eff;
+}
+
+.ellipsis-cell {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dialog-footer {
+  padding-top: 20px;
+  text-align: right;
 }
 </style>

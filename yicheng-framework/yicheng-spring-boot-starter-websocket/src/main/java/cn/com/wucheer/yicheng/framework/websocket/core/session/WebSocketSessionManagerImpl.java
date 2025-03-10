@@ -1,8 +1,9 @@
 package cn.com.wucheer.yicheng.framework.websocket.core.session;
 
+import cn.com.wucheer.yicheng.framework.tenant.core.context.TenantContextHolder;
 import cn.hutool.core.collection.CollUtil;
 import cn.com.wucheer.yicheng.framework.security.core.LoginUser;
-import cn.com.wucheer.yicheng.framework.tenant.core.context.TenantContextHolder;
+
 import cn.com.wucheer.yicheng.framework.websocket.core.util.WebSocketFrameworkUtils;
 import org.springframework.web.socket.WebSocketSession;
 

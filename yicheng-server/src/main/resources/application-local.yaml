@@ -45,8 +45,7 @@ spring:
       primary: master
       datasource:
         master:
-#          url: jdbc:mysql://192.168.1.96:3306/yicheng?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&nullCatalogMeansCurrent=true&rewriteBatchedStatements=true # MySQL Connector/J 8.X 连接的示例
-          url: jdbc:mysql://127.0.0.1:3306/yicheng?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&nullCatalogMeansCurrent=true&rewriteBatchedStatements=true # MySQL Connector/J 8.X 连接的示例
+          url: jdbc:mysql://localhost/yicheng?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&nullCatalogMeansCurrent=true&rewriteBatchedStatements=true # MySQL Connector/J 8.X 连接的示例
           #          url: jdbc:mysql://127.0.0.1:3306/ruoyi-vue-pro?useSSL=true&allowPublicKeyRetrieval=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&rewriteBatchedStatements=true # MySQL Connector/J 5.X 连接的示例
           #          url: jdbc:postgresql://127.0.0.1:5432/ruoyi-vue-pro # PostgreSQL 连接的示例
           #          url: jdbc:oracle:thin:@127.0.0.1:1521:xe # Oracle 连接的示例
@@ -55,7 +54,7 @@ spring:
           #          url: jdbc:kingbase8://127.0.0.1:54321/test  # 人大金仓 KingbaseES 连接的示例
           #          url: jdbc:postgresql://127.0.0.1:5432/postgres # OpenGauss 连接的示例
           username: root
-          password: root
+          password: a1988121188
           #          username: sa # SQL Server 连接的示例
           #          password: Yicheng@2024 # SQL Server 连接的示例
           #          username: SYSDBA # DM 连接的示例
@@ -64,7 +63,13 @@ spring:
           #          password: Yicheng@2024 # OpenGauss 连接的示例
         slave: # 模拟从库，可根据自己需要修改
           lazy: true # 开启懒加载，保证启动速度
-          url: jdbc:mysql://192.168.1.96:3306/yicheng?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true&nullCatalogMeansCurrent=true
+
+          url: jdbc:sqlserver://61.240.140.183:15143;databaseName=XSU9C2022_Data;encrypt=false;trustServerCertificate=true
+          username: sa
+          password: S1@#x23*dnata
+        xinsheng: # 模拟从库，可根据自己需要修改 ProcurementPlan
+          lazy: true # 开启懒加载，保证启动速度
+          url: jdbc:mysql://61.240.140.183:15241/wch_mes_formal?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8
           username: root
           password: wucheng123
 
@@ -74,7 +79,7 @@ spring:
       host: localhost # 地址
       port: 6379 # 端口
       database: 0 # 数据库索引
-      password: wucheng123 # 密码，建议生产环境开启
+
       # 连接超时时间
       timeout: 10s
       lettuce:

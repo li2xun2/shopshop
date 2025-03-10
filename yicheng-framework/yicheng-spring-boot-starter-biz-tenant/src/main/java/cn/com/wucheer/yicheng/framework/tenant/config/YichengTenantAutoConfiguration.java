@@ -4,6 +4,7 @@ import cn.com.wucheer.yicheng.framework.common.enums.WebFilterOrderEnum;
 import cn.com.wucheer.yicheng.framework.mybatis.core.util.MyBatisUtils;
 import cn.com.wucheer.yicheng.framework.redis.config.YichengCacheProperties;
 import cn.com.wucheer.yicheng.framework.tenant.core.aop.TenantIgnoreAspect;
+
 import cn.com.wucheer.yicheng.framework.tenant.core.db.TenantDatabaseInterceptor;
 import cn.com.wucheer.yicheng.framework.tenant.core.job.TenantJobAspect;
 import cn.com.wucheer.yicheng.framework.tenant.core.mq.rabbitmq.TenantRabbitMQInitializer;
@@ -40,10 +41,10 @@ import java.util.Objects;
 @EnableConfigurationProperties(TenantProperties.class)
 public class YichengTenantAutoConfiguration {
 
-    @Bean
-    public TenantFrameworkService tenantFrameworkService(TenantApi tenantApi) {
-        return new TenantFrameworkServiceImpl(tenantApi);
-    }
+//    @Bean
+//    public TenantFrameworkService tenantFrameworkService(TenantApi tenantApi) {
+//        return new TenantFrameworkServiceImpl(tenantApi);
+//    }
 
     // ========== AOP ==========
 
@@ -54,15 +55,15 @@ public class YichengTenantAutoConfiguration {
 
     // ========== DB ==========
 
-    @Bean
-    public TenantLineInnerInterceptor tenantLineInnerInterceptor(TenantProperties properties,
-                                                                 MybatisPlusInterceptor interceptor) {
-        TenantLineInnerInterceptor inner = new TenantLineInnerInterceptor(new TenantDatabaseInterceptor(properties));
-        // 添加到 interceptor 中
-        // 需要加在首个，主要是为了在分页插件前面。这个是 MyBatis Plus 的规定
-        MyBatisUtils.addInterceptor(interceptor, inner, 0);
-        return inner;
-    }
+//    @Bean
+//    public TenantLineInnerInterceptor tenantLineInnerInterceptor(TenantProperties properties,
+//                                                                 MybatisPlusInterceptor interceptor) {
+//        TenantLineInnerInterceptor inner = new TenantLineInnerInterceptor(new TenantDatabaseInterceptor(properties));
+//        // 添加到 interceptor 中
+//        // 需要加在首个，主要是为了在分页插件前面。这个是 MyBatis Plus 的规定
+//        MyBatisUtils.addInterceptor(interceptor, inner, 0);
+//        return inner;
+//    }
 
     // ========== WEB ==========
 
@@ -76,17 +77,17 @@ public class YichengTenantAutoConfiguration {
 
     // ========== Security ==========
 
-    @Bean
-    public FilterRegistrationBean<TenantSecurityWebFilter> tenantSecurityWebFilter(TenantProperties tenantProperties,
-                                                                                   WebProperties webProperties,
-                                                                                   GlobalExceptionHandler globalExceptionHandler,
-                                                                                   TenantFrameworkService tenantFrameworkService) {
-        FilterRegistrationBean<TenantSecurityWebFilter> registrationBean = new FilterRegistrationBean<>();
-        registrationBean.setFilter(new TenantSecurityWebFilter(tenantProperties, webProperties,
-                globalExceptionHandler, tenantFrameworkService));
-        registrationBean.setOrder(WebFilterOrderEnum.TENANT_SECURITY_FILTER);
-        return registrationBean;
-    }
+//    @Bean
+//    public FilterRegistrationBean<TenantSecurityWebFilter> tenantSecurityWebFilter(TenantProperties tenantProperties,
+//                                                                                   WebProperties webProperties,
+//                                                                                   GlobalExceptionHandler globalExceptionHandler,
+//                                                                                   TenantFrameworkService tenantFrameworkService) {
+//        FilterRegistrationBean<TenantSecurityWebFilter> registrationBean = new FilterRegistrationBean<>();
+//        registrationBean.setFilter(new TenantSecurityWebFilter(tenantProperties, webProperties,
+//                globalExceptionHandler, tenantFrameworkService));
+//        registrationBean.setOrder(WebFilterOrderEnum.TENANT_SECURITY_FILTER);
+//        return registrationBean;
+//    }
 
     // ========== MQ ==========
 
@@ -109,10 +110,10 @@ public class YichengTenantAutoConfiguration {
 
     // ========== Job ==========
 
-    @Bean
-    public TenantJobAspect tenantJobAspect(TenantFrameworkService tenantFrameworkService) {
-        return new TenantJobAspect(tenantFrameworkService);
-    }
+//    @Bean
+//    public TenantJobAspect tenantJobAspect(TenantFrameworkService tenantFrameworkService) {
+//        return new TenantJobAspect(tenantFrameworkService);
+//    }
 
     // ========== Redis ==========
 

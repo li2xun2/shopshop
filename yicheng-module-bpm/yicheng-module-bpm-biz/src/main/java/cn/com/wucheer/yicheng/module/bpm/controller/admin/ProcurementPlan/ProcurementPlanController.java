@@ -1,0 +1,50 @@
+package cn.com.wucheer.yicheng.module.bpm.controller.admin.ProcurementPlan;
+
+import cn.com.wucheer.yicheng.framework.common.pojo.CommonResult;
+import cn.com.wucheer.yicheng.framework.common.pojo.PageResult;
+import cn.com.wucheer.yicheng.module.bpm.controller.admin.ProcurementPlan.vo.ProcurementPlanRespVo;
+import lombok.AllArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import cn.com.wucheer.yicheng.module.bpm.service.ProcurementPlan.ProcurementPlanService;
+
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+import static cn.com.wucheer.yicheng.framework.common.pojo.CommonResult.success;
+
+@RestController
+@RequestMapping("/bpm/procurementPlan")
+@AllArgsConstructor// 后台管理-采购计划模块的Controller层入口
+public class ProcurementPlanController {
+
+    private final ProcurementPlanService procurementPlanService;
+
+
+    // 采购计划列表
+    @GetMapping("/getProcurementPlansBySpecs")
+    public List<ProcurementPlanRespVo> list(@RequestParam Map<String, String> specs) {
+        List<String> specsList = specs.values().stream().toList();
+        return procurementPlanService.getProcurementPlans(specsList)
+                .stream()
+                .map(item -> new ProcurementPlanRespVo(
+                        (String) item.get("spec"),
+                        (String) item.get("process"),
+                        (String) item.get("invName"),
+                        ((Double) item.get("cycleTime")).doubleValue()
+                )).collect(Collectors.toList());
+    }
+}
+
+
+
+
+
+
+
+
+
+

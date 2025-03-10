@@ -1,20 +1,19 @@
-package cn.com.wucheer.yicheng.module.bpm.service.waterCoolingProgram;
+package cn.com.wucheer.yicheng.module.bpm.service.waterCoolingProgram.impl;
 
 import cn.com.wucheer.yicheng.module.bpm.controller.admin.WaterCoolingProgram.vo.WaterCoolingProgramRespVo;
 import cn.com.wucheer.yicheng.module.bpm.doc.WaterCoolingProgramMapper;
+import cn.com.wucheer.yicheng.module.bpm.service.waterCoolingProgram.WaterCoolingProgramService;
 import cn.com.wucheer.yicheng.module.system.enums.DataSource.DataSource;
 import cn.com.wucheer.yicheng.module.system.enums.DataSource.DataSourceType;
 import cn.com.wucheer.yicheng.module.system.enums.DataSource.JDBCUtil;
+import com.baomidou.dynamic.datasource.annotation.Slave;
 import jakarta.annotation.Resource;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
-@DataSource(value = DataSourceType.SLAVE)
 public class WaterCoolingProgramServiceImpl implements WaterCoolingProgramService {
 
     @Resource

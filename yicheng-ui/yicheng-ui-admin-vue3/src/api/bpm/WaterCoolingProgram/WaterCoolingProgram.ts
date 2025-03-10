@@ -29,5 +29,12 @@ export const WaterCoolingProgramApi = {
       url: '/bpm/waterCoolingProgram/waterCoolingCodeListProgramByCode',
       params: { code }
     })
+  },
+
+  // 查询岗位列表
+  getProcurementPlansBySpecs: async (specs: string[]) => {
+    const response = await request.get({ url: '/bpm/procurementPlan/getProcurementPlansBySpecs', params: { specs } })
+    console.log('response', response)
+    return response
   }
 }
