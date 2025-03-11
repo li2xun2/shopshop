@@ -34,7 +34,7 @@ public class ProcurementPlanController {
                         (String) item.get("spec"),
                         (String) item.get("process"),
                         (String) item.get("invName"),
-                        ((Double) item.get("cycleTime")).doubleValue()
+                        (item.get("cycleTime")==null?0d:(Double.valueOf(item.get("cycleTime").toString())))
                 )).collect(Collectors.toList());
         CommonResult<List<ProcurementPlanRespVo>> procurementPlanRespVoCommonResult = new CommonResult<>();
         procurementPlanRespVoCommonResult.setData(list);

@@ -22,14 +22,7 @@ v-if="fromPage=='1' || fromPage == '2'"
           value-format="YYYY-MM-DD"
           style="width: 150px;"
         />
-        <el-select v-model="dateFormat" style="width: 120px; margin: 0 10px;">
-          <el-option 
-            v-for="option in dateFormatOptions" 
-            :key="option.value" 
-            :label="option.label" 
-            :value="option.value" 
-          />
-        </el-select>
+
       
         <el-button 
           type="primary" 
@@ -95,13 +88,20 @@ v-if="fromPage=='1' || fromPage == '2'"
   <div class="luckysheet-container" :class="{ 'is-fullscreen': isFullscreen }">
     <div class="toolbar">
       <el-button 
-        type="primary" 
-        @click="toggleFullscreen"
-        :icon="isFullscreen ? 'el-icon-close' : 'el-icon-full-screen'"
-        class="fullscreen-btn"
-      >
-        {{ isFullscreen ? '退出全屏' : '全屏' }}
-      </el-button>
+  @click="toggleFullscreen"
+  class="fullscreen-btn"
+  :class="{ 'is-fullscreen': isFullscreen }"
+  type="default"
+  text
+>
+  <el-icon size="20px">
+    <FullScreen v-if="!isFullscreen" />
+    <svg v-else viewBox="0 0 1024 1024" width="20" height="20" fill="currentColor">
+      <path d="M768 298.666667h170.666667v85.333333h-256V128h85.333333v170.666667zM341.333333 384H85.333333V298.666667h170.666667V128h85.333333v256z m426.666667 341.333333v170.666667h-85.333333v-256h256v85.333333h-170.666667zM341.333333 640v256H256v-170.666667H85.333333v-85.333333h256z" />
+    </svg>
+  </el-icon>
+</el-button>
+
     </div>
 
     <div 
@@ -228,7 +228,7 @@ v-if="fromPage=='1' || fromPage == '2'"
 
 <script setup>
 import { ref, onMounted, defineProps,defineEmits, toRefs } from 'vue'
-import { Loading, Download } from '@element-plus/icons-vue'
+import { Loading, Download, FullScreen, Close, Rank } from '@element-plus/icons-vue'
 import { exportExcel } from './export'
 import LuckyExcel from 'luckyexcel'
 import { DocApi } from '@/api/system/doc'
@@ -1212,7 +1212,60 @@ const submmitDocAndClose = async () => {
   console.info(props.processKey)
   try {
     const sheets = window.luckysheet.getAllSheets()
-    const _t = props.docTitle
+
+    // 处理每个sheet的列宽和缩放
+    sheets.forEach(sheet => {
+      if (!sheet.config) {
+        sheet.config = {}
+      }
+
+      // 设置固定的列宽
+      sheet.config.columnlen = {
+        0: 150,  // 第一列宽度
+        1: 200,  // 第二列宽度
+        2: 180,  // 第三列宽度
+      }
+
+      // 处理其他列的宽度
+      for (let col = 3; col < (sheet.data[0]?.length || 0); col++) {
+        let maxWidth = 0
+        for (let row = 0; row < sheet.data.length; row++) {
+          const cell = sheet.data[row][col]
+          if (cell && cell.v) {
+            const contentWidth = String(cell.v).length * 8
+            maxWidth = Math.max(maxWidth, contentWidth)
+          }
+        }
+        sheet.config.columnlen[col] = Math.min(Math.max(maxWidth + 20, 60), 300)
+      }
+
+      // 设置默认行高
+      if (!sheet.config.rowlen) {
+        sheet.config.rowlen = {}
+      }
+      for (let row = 0; row < sheet.data.length; row++) {
+        sheet.config.rowlen[row] = 25
+      }
+
+      // 设置默认值
+      sheet.config.defaultColWidth = 80
+      sheet.config.defaultRowHeight = 25
+
+      // 设置打印缩放比例
+      if (!sheet.config.printInfo) {
+        sheet.config.printInfo = {}
+      }
+      sheet.config.printInfo.zoom = 55 // 设置为55%
+
+      // 设置视图缩放比例
+      if (sheet.index === window.luckysheet.getSheetIndex()) {
+        window.luckysheet.zoom(0.55) // 设置当前sheet的缩放比例
+      }
+    })
+
+    // 保存前先应用缩放
+    window.luckysheet.resize()
+
     const userStore = useUserStore()
     const docData = {
       id: props.docId,
@@ -1224,7 +1277,8 @@ const submmitDocAndClose = async () => {
       processInstanceId: docInstanceid.value,
       processKey: props.processKey
     }
-    const response = await DocApi.submmitDoc(docData);
+
+    const response = await DocApi.submmitDoc(docData)
     console.log('response', response)
     if (response || response>0) {
       ElMessage.success('保存并提交成功')
@@ -1235,6 +1289,13 @@ const submmitDocAndClose = async () => {
     console.error('保存并提交文档失败:', error)
     ElMessage.error('保存并提交失败')
   }
+}
+
+// 添加一个初始化缩放的方法
+const initZoom = () => {
+  setTimeout(() => {
+    window.luckysheet.zoom(0.55)
+  }, 1000)
 }
 
 /** 关闭按钮 */
@@ -1289,6 +1350,7 @@ onMounted(() => {
   }
   
   document.addEventListener('keydown', handleEsc)
+  initZoom()
 })
 
 onUnmounted(() => {
@@ -1753,18 +1815,38 @@ const toggleFullscreen = () => {
 }
 
 .toolbar {
-  padding: 8px;
-  background-color: #fff;
-  border-bottom: 1px solid #e4e7ed;
-  display: flex;
-  justify-content: flex-end;
-  position: relative;
+  position: absolute;
+  top: 3px; /* 调整到工具栏下方 */
+  right: 100px; /* 距离右侧边距 */
   z-index: 1000;
-  flex-shrink: 0;
 }
 
 .fullscreen-btn {
-  margin-right: 8px;
+  padding: 8px;
+  border-radius: 4px;
+  transition: all 0.3s;
+  background-color: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(4px);
+  border: 1px solid #dcdfe6;
+  color: #606266;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); /* 添加轻微阴影 */
+  
+  &:hover {
+    background-color: #f2f6fc;
+    color: #409eff;
+  }
+  
+  &.is-fullscreen {
+    background-color: #f2f6fc;
+    
+    &:hover {
+      color: #f56c6c;
+    }
+  }
+  
+  .el-icon {
+    vertical-align: middle;
+  }
 }
 
 #luckysheet {
