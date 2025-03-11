@@ -26,9 +26,9 @@ public class ProcurementPlanController {
 
     // 采购计划列表
     @GetMapping("/getProcurementPlansBySpecs")
-    public List<ProcurementPlanRespVo> list(@RequestParam Map<String, String> specs) {
+    public CommonResult<List<ProcurementPlanRespVo>> list(@RequestParam Map<String, String> specs) {
         List<String> specsList = specs.values().stream().toList();
-        return procurementPlanService.getProcurementPlans(specsList)
+        List<ProcurementPlanRespVo> list = procurementPlanService.getProcurementPlans(specsList)
                 .stream()
                 .map(item -> new ProcurementPlanRespVo(
                         (String) item.get("spec"),
@@ -36,6 +36,9 @@ public class ProcurementPlanController {
                         (String) item.get("invName"),
                         ((Double) item.get("cycleTime")).doubleValue()
                 )).collect(Collectors.toList());
+        CommonResult<List<ProcurementPlanRespVo>> procurementPlanRespVoCommonResult = new CommonResult<>();
+        procurementPlanRespVoCommonResult.setData(list);
+        return procurementPlanRespVoCommonResult;
     }
 }
 
