@@ -96,12 +96,33 @@ v-if="fromPage=='1' || fromPage == '2'"
 >
   <el-icon size="20px">
     <FullScreen v-if="!isFullscreen" />
-    <svg v-else viewBox="0 0 1024 1024" width="20" height="20" fill="currentColor">
-      <path d="M768 298.666667h170.666667v85.333333h-256V128h85.333333v170.666667zM341.333333 384H85.333333V298.666667h170.666667V128h85.333333v256z m426.666667 341.333333v170.666667h-85.333333v-256h256v85.333333h-170.666667zM341.333333 640v256H256v-170.666667H85.333333v-85.333333h256z" />
+    <svg v-else xmlns="http://www.w3.org/2000/svg" width="0.8em" height="1em" viewBox="0 0 304 384">
+      <path fill="currentColor" d="M43 235v64h64v42H0V235zM0 149V43h107v42H43v64zm256 150v-64h43v106H192v-42zM192 43h107v106h-43V85h-64z" />
     </svg>
   </el-icon>
 </el-button>
 
+      <!-- 添加更新入库日期按钮 -->
+      <el-button
+        @click="updateStorageDates"
+        class="update-storage-btn"
+        type="primary"
+        :loading="updating"
+        size="small"
+      >
+        更新入库日期
+      </el-button>
+
+      <!-- 添加合计台数按钮 -->
+      <el-button
+        @click="calculateTotalQuantity"
+        class="calculate-total-btn"
+        type="primary"
+        :loading="calculating"
+        size="small"
+      >
+        合计台数
+      </el-button>
     </div>
 
     <div 
@@ -118,7 +139,7 @@ v-if="fromPage=='1' || fromPage == '2'"
   <el-dialog
     v-model="dialogVisible"
     title="生产计划详情"
-    width="800px"
+    width="1200px"
     :close-on-click-modal="false"
     class="custom-dialog"
     destroy-on-close
@@ -139,7 +160,7 @@ v-if="fromPage=='1' || fromPage == '2'"
       v-loading="dialogLoading"
       :data="tableData" 
       style="width: 100%; margin-top: 16px;" 
-      max-height="500"
+      max-height="600"
       :header-cell-style="{
         background: '#f5f7fa',
         color: '#606266',
@@ -148,16 +169,35 @@ v-if="fromPage=='1' || fromPage == '2'"
         padding: '12px 0'
       }"
       :cell-style="{
-        padding: '8px 0'
+        padding: '12px 0',
+        fontSize: '14px'
       }"
       border
       stripe
       highlight-current-row
     >
+    <el-table-column 
+        prop="spec" 
+        label="工程编号" 
+        min-width="200" 
+        show-overflow-tooltip
+        align="center"
+      >
+        <template #default="{ row }">
+          <el-tooltip 
+            :content="row.projectNumber" 
+            placement="top" 
+            :show-after="500"
+            effect="dark"
+          >
+            <div class="ellipsis-cell">{{ row.projectNumber }}</div>
+          </el-tooltip>
+        </template>
+      </el-table-column>
       <el-table-column 
         prop="spec" 
         label="规格" 
-        min-width="150" 
+        min-width="250" 
         show-overflow-tooltip
         align="center"
       >
@@ -176,7 +216,7 @@ v-if="fromPage=='1' || fromPage == '2'"
       <el-table-column 
         prop="material" 
         label="物料" 
-        min-width="150" 
+        min-width="250" 
         show-overflow-tooltip
         align="center"
       >
@@ -194,15 +234,15 @@ v-if="fromPage=='1' || fromPage == '2'"
 
       <el-table-column 
         prop="purchaseDate" 
-        label="采购日期" 
-        width="120"
+        label="采购日期(需求日期)" 
+        min-width="200"
         align="center"
       />
       
       <el-table-column 
         prop="requireDate" 
-        label="需求日期" 
-        width="120"
+        label="需求日期(使用日期)" 
+        min-width="200"
         align="center"
       />
     </el-table>
@@ -331,6 +371,10 @@ const exporting = ref(false)
 // 添加全屏相关
 const isFullscreen = ref(false)
 const luckysheetRef = ref(null)
+
+const updating = ref(false)
+
+const calculating = ref(false)
 
 /**
  * 日期信息对象结构
@@ -1744,6 +1788,7 @@ const exportToExcel = () => {
   try {
     // 准备导出数据
     const exportData = tableData.value.map(item => ({
+      '工程编号': item.projectNumber || '',
       '规格': item.spec || '',
       '物料': item.material || '',
       '采购日期': item.purchaseDate || '',
@@ -1755,11 +1800,12 @@ const exportToExcel = () => {
     
     // 创建工作表
     const ws = XLSX.utils.json_to_sheet(exportData, {
-      header: ['规格', '物料', '采购日期', '需求日期']
+      header: ['工程编号', '规格', '物料', '采购日期', '需求日期']
     })
 
     // 设置列宽
     const colWidths = [
+      { wch: 20 }, // 工程编号列宽
       { wch: 20 }, // 规格列宽
       { wch: 20 }, // 物料列宽
       { wch: 15 }, // 采购日期列宽
@@ -1791,6 +1837,147 @@ const toggleFullscreen = () => {
   setTimeout(() => {
     window.luckysheet.resize()
   }, 100)
+}
+
+// 更新入库日期的处理函数
+const updateStorageDates = async () => {
+  try {
+    updating.value = true
+    const sheetData = window.luckysheet.getSheetData()
+    const GROUP_SIZE = 11 // 每组的行数
+    
+    // 遍历入库行的每一列
+    for (let c = 1; c < (sheetData[0]?.length || 0); c++) {
+      // 遍历每个组
+      for (let groupStart = 0; groupStart < sheetData.length; groupStart += GROUP_SIZE) {
+        // 在当前组内查找入库行
+        let storageRow = -1
+        for (let r = groupStart; r < Math.min(groupStart + GROUP_SIZE, sheetData.length); r++) {
+          if (sheetData[r]?.[0]?.v?.toString().includes('入库')) {
+            storageRow = r
+            break
+          }
+        }
+
+        if (storageRow === -1) continue // 如果该组没有入库行，跳过
+
+        const cell = sheetData[storageRow][c]
+        // 只处理有数字的单元格
+        if (cell?.v && !isNaN(cell.v)) {
+          // 获取该列第二行的日期（日）
+          const dateCell = sheetData[1][c]
+          if (dateCell?.v && !isNaN(dateCell.v)) {
+            const day = parseInt(dateCell.v)
+            
+            // 获取年月
+            let yearMonth = ''
+            // 向左查找年月
+            for (let i = c; i >= 0; i--) {
+              const headerCell = sheetData[0][i]
+              if (headerCell?.v?.toString().includes('年')) {
+                yearMonth = headerCell.v
+                break
+              }
+            }
+
+            // 解析年月并更新日期
+            if (yearMonth) {
+              const matches = yearMonth.match(/(\d{4})年(\d{1,2})月/)
+              if (matches) {
+                const year = matches[1]
+                const month = matches[2].padStart(2, '0')
+                const dayStr = day.toString().padStart(2, '0')
+                const formattedDate = `${year}-${month}-${dayStr}`
+                
+                // 更新该组内入库行的第二列（B列，索引为1）
+                window.luckysheet.setCellValue(storageRow, 1, formattedDate)
+                // 找到一个有效日期后就可以跳出当前组的处理
+                break
+              }
+            }
+          }
+        }
+      }
+    }
+
+    window.luckysheet.refresh()
+    ElMessage.success('入库日期更新完成')
+    
+  } catch (error) {
+    console.error('更新入库日期失败:', error)
+    ElMessage.error('更新入库日期失败')
+  } finally {
+    updating.value = false
+  }
+}
+
+// 合计台数功能
+const calculateTotalQuantity = async () => {
+  try {
+    calculating.value = true
+    const sheetData = window.luckysheet.getSheetData()
+    const GROUP_SIZE = 11 // 每组的行数
+    let totalQuantity = 0
+
+    // 遍历每个组
+    for (let groupStart = 0; groupStart < sheetData.length; groupStart += GROUP_SIZE) {
+      // 在当前组内查找台数行
+      let quantityRow = -1
+      for (let r = groupStart; r < Math.min(groupStart + GROUP_SIZE, sheetData.length); r++) {
+        if (sheetData[r]?.[0]?.v?.toString().includes('台数')) {
+          quantityRow = r
+          break
+        }
+      }
+
+      if (quantityRow !== -1) {
+        // 获取台数行第二列的值
+        const quantityCell = sheetData[quantityRow][1]
+        if (quantityCell?.v && !isNaN(quantityCell.v)) {
+          const quantity = parseFloat(quantityCell.v)
+          totalQuantity += quantity
+          console.log(`组 ${Math.floor(groupStart / GROUP_SIZE) + 1} 台数:`, quantity)
+        }
+      }
+    }
+
+    // 获取标题单元格
+    const titleCell = sheetData[0][0]
+    if (titleCell?.v) {
+      // 移除旧的合计数量（如果存在）
+      let title = titleCell.v.toString()
+      title = title.replace(/\s*\(\d+台\)$/, '')
+      
+      // 添加新的合计数量
+      const newTitle = `${title} (${totalQuantity}台)`
+      window.luckysheet.setCellValue(0, 0, newTitle)
+      
+      // 如果标题是合并单元格，需要更新合并单元格的值
+      const config = window.luckysheet.getConfig()
+      const merges = config.merge || {}
+      for (let key in merges) {
+        const merge = merges[key]
+        if (merge.r === 0 && merge.c === 0) {
+          // 更新合并单元格的样式
+          window.luckysheet.setCellFormat(0, 0, {
+            v: newTitle,
+            m: newTitle,
+            ct: { fa: '@', t: 'g' }
+          })
+          break
+        }
+      }
+    }
+
+    window.luckysheet.refresh()
+    ElMessage.success(`合计台数：${totalQuantity}`)
+
+  } catch (error) {
+    console.error('计算台数失败:', error)
+    ElMessage.error('计算台数失败')
+  } finally {
+    calculating.value = false
+  }
 }
 
 </script>
@@ -1868,5 +2055,48 @@ const toggleFullscreen = () => {
 .fullscreen-leave-to {
   opacity: 0;
   transform: scale(0.9);
+}
+
+/* 添加滚动条样式 */
+.el-table {
+  :deep(.el-scrollbar__wrap) {
+    overflow-x: hidden;
+  }
+
+  :deep(.el-scrollbar__bar) {
+    &.is-vertical {
+      width: 8px;
+    }
+    &.is-horizontal {
+      height: 8px;
+    }
+  }
+
+  :deep(.el-scrollbar__thumb) {
+    background-color: #909399;
+    opacity: 0.3;
+    border-radius: 4px;
+
+    &:hover {
+      opacity: 0.5;
+    }
+  }
+}
+
+/* 当数据较多时显示底部渐变效果 */
+.el-table::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 20px;
+  background: linear-gradient(to top, rgba(255,255,255,0.9), rgba(255,255,255,0));
+  pointer-events: none;
+}
+
+.update-storage-btn,
+.calculate-total-btn {
+  margin-left: 8px;
 }
 </style>
