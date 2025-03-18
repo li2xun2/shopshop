@@ -234,14 +234,14 @@ v-if="fromPage=='1' || fromPage == '2'"
 
       <el-table-column 
         prop="purchaseDate" 
-        label="采购日期(需求日期)" 
+        label="需求日期" 
         min-width="200"
         align="center"
       />
       
       <el-table-column 
         prop="requireDate" 
-        label="需求日期(使用日期)" 
+        label="使用日期" 
         min-width="200"
         align="center"
       />
@@ -264,6 +264,8 @@ v-if="fromPage=='1' || fromPage == '2'"
       </div>
     </template>
   </el-dialog>
+
+ 
 </template>
 
 <script setup>
@@ -278,8 +280,9 @@ import { WaterCoolingProgramApi } from '@/api/bpm/WaterCoolingProgram/WaterCooli
 import {getProcurementPlansBySpecs} from '@/api/bpm/ProcurementPlans/ProcurementPlans'
 
 import { useUserStore } from '@/store/modules/user'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox, ElLoading } from 'element-plus'
 import * as XLSX from 'xlsx'
+import ProjectSelectionDialog from '../ProjectSelectionDialog.vue'
 
 const props = defineProps({
   docId: {
@@ -305,7 +308,7 @@ const { delView } = useTagsViewStore() // 视图操作
 
 const emit = defineEmits(['callParentMethod', 'project-number-change'])
 
-const docInstanceid = ref('')
+const docInstanceid = ref('123')
 
 const fromPage = ref('1')//1-创建文档，2-编辑文档，3-查看文档 1
 
@@ -376,6 +379,11 @@ const updating = ref(false)
 
 const calculating = ref(false)
 
+const projectList = ref([])
+const cellInfo = ref(null)
+
+const userStore = useUserStore()
+
 /**
  * 日期信息对象结构
  * @typedef {Object} DateInfo
@@ -385,6 +393,9 @@ const calculating = ref(false)
  * @property {boolean} isMonthStart - 是否是月初
  * @property {string} monthTitle - 月份标题
  */
+
+// 添加一个变量来记录已处理的工程编号
+let processedProjectNumbers = new Map(); // 记录每个单元格位置的已处理值
 
 // 触发文件上传
 const triggerUpload = () => {
@@ -743,19 +754,52 @@ const getAllSpecsFromSheet = () => {
   }
 }
 
-// 保持原有的 hook 配置
+// 添加一个防抖标记
+let isProcessing = false;
+
 const hook = {
-  cellUpdateBefore: async function (r, c, value, isRefresh) {
-    // 阻止默认的验证提示
-    if (window.luckysheet.showMsg) {
-      const originalShowMsg = window.luckysheet.showMsg;
-      window.luckysheet.showMsg = () => {};
-      setTimeout(() => {
-        window.luckysheet.showMsg = originalShowMsg;
-      }, 100);
+  cellUpdateBefore: async function(r, c, value) {
+    // 检查是否是工程编号的第二列
+    const firstColValue = window.luckysheet.getCellValue(r, 0);
+    if (c !== 1 || firstColValue !== '工程编号') {
+        return true;
     }
 
-    return true; // 让输入直接通过
+    const actualValue = value?.toString()?.trim();
+    if (!actualValue) return true;
+
+    // 创建单元格位置的唯一键
+    const cellKey = `${r}-${c}`;
+    
+    // 如果该单元格的这个值已经处理过，直接返回
+    if (processedProjectNumbers.get(cellKey) === actualValue) {
+        return true;
+    }
+
+    try {
+        console.log('开始调用模糊查询接口:', actualValue);
+        const searchResponse = await WaterCoolingProgramApi.getWaterCoolingCodeListProgramByCode(actualValue);
+        console.log('模糊查询接口返回:', searchResponse);
+
+        if (searchResponse && searchResponse.length > 0) {
+            if (searchResponse.length === 1 && searchResponse[0] === actualValue) {
+                window.luckysheet.setCellValue(r, c, actualValue);
+                await fetchAndFillProjectDetails(actualValue, r);
+                // 记录已处理的值
+                processedProjectNumbers.set(cellKey, actualValue);
+            } else {
+                openSelectionDialog(searchResponse, async selectedValue => {
+                    window.luckysheet.setCellValue(r, c, selectedValue);
+                    await fetchAndFillProjectDetails(selectedValue, r);
+                    // 记录已处理的值
+                    processedProjectNumbers.set(cellKey, selectedValue);
+                });
+            }
+        }
+    } catch (error) {
+        console.error('模糊查询接口请求失败:', error);
+    }
+    return true;
   },
 
   cellUpdated: async function (r, c, oldValue, newValue, isRefresh) {
@@ -764,7 +808,6 @@ const hook = {
     if (c === 1 && projectRows.includes(r)) {
       const actualValue = newValue.v || newValue.m || newValue;
       
-      // 如果是通过选择设置的值，直接获取详情
       if (window.skipSearch) {
         window.skipSearch = false;
         if (actualValue && actualValue.trim() !== '') {
@@ -773,7 +816,6 @@ const hook = {
         return;
       }
 
-      // 检查是否按了回车键（通过比较新旧值来判断）
       if (actualValue !== oldValue?.v) {
         try {
           const searchResponse = await WaterCoolingProgramApi.getWaterCoolingCodeListProgramByCode(actualValue);
@@ -796,10 +838,8 @@ const hook = {
             openSelectionDialog(searchResponse, selectedProjectNumber => {
               window.skipSearch = true;
               window.luckysheet.setCellValue(r, c, selectedProjectNumber);
-              // 不在这里调用 fetchAndFillProjectDetails，等待下一次 cellUpdated 触发
             }, cellInfo);
           } else {
-          
             const existingDialog = document.getElementById('project-selection-dialog');
             if (existingDialog) {
               existingDialog.style.display = 'none';
@@ -825,19 +865,25 @@ const hook = {
             position.r >= merge.r && position.r < merge.r + merge.rs && 
             position.c >= merge.c && position.c < merge.c + merge.cs) {
           
-          // 显示对话框并加载数据
-          dialogVisible.value = true
-          await fetchPlanDetails()
-          return false
+          dialogVisible.value = true;
+          await fetchPlanDetails();
+          return false;
         }
       }
     }
-    return true
+    return true;
   },
 
-  cellEditBefore: undefined,
+  cellEditBefore: function(r, c) {
+    const cellKey = `${r}-${c}`;
+    // 当开始编辑时，清除该单元格的处理记录
+    processedProjectNumbers.delete(cellKey);
+    return true;
+  },
+
   cellClick: undefined
 };
+
 
 /**
  * 打开工程编号选择对话框
@@ -846,6 +892,12 @@ const hook = {
  * @param {Object} cellInfo - 单元格信息
  */
 function openSelectionDialog(projectList, onSelect, cellInfo) {
+    // 检查是否为空数组或无效数据
+    if (!projectList || !Array.isArray(projectList) || projectList.length === 0) {
+        console.log('无匹配数据');
+        return;
+    }
+
     const dialogId = 'project-selection-dialog';
     let dialog = document.getElementById(dialogId);
 
@@ -862,6 +914,9 @@ function openSelectionDialog(projectList, onSelect, cellInfo) {
         dialog.style.maxHeight = '400px';
         dialog.style.overflowY = 'auto';
         dialog.style.boxShadow = '0 2px 12px 0 rgba(0, 0, 0, 0.1)';
+        dialog.style.left = '50%';
+        dialog.style.top = '50%';
+        dialog.style.transform = 'translate(-50%, -50%)';
         document.body.appendChild(dialog);
     }
 
@@ -899,34 +954,24 @@ function openSelectionDialog(projectList, onSelect, cellInfo) {
         ul.appendChild(li);
     });
 
-    // 设置对话框位置
-    if (cellInfo) {
-        const luckysheetContainer = document.getElementById('luckysheet');
-        const containerRect = luckysheetContainer.getBoundingClientRect();
-        
-        // 计算左侧位置
-        const left = Math.min(
-            containerRect.left + cellInfo.left,
-            window.innerWidth - dialog.offsetWidth 
-        );
-
-        // 计算理想的顶部位置
-        let idealTop = containerRect.top + cellInfo.top ;
-        
-        // 检查是否会超出屏幕底部
-        if (idealTop + dialog.offsetHeight > window.innerHeight) {
-            // 如果会超出底部，就向上显示（显示在单元格上方）
-            idealTop = containerRect.top + cellInfo.top - dialog.offsetHeight;
-        }
-
-        // 确保不会超出屏幕顶部
-        const top = Math.max(10, Math.min(idealTop, window.innerHeight - dialog.offsetHeight ));
-
-        dialog.style.left = `${left}px`;
-        dialog.style.top = `${top}px`;
-    }
-    
     dialog.style.display = 'block';
+
+    // 清理函数
+    const cleanup = () => {
+        dialog.remove(); // 完全移除对话框而不是隐藏
+    };
+
+    // 当对话框关闭时完全移除
+    dialog.querySelector('span[onclick]').onclick = () => {
+        cleanup();
+    };
+
+    // 点击选项时也完全移除
+    dialog.addEventListener('click', (e) => {
+        if (e.target.closest('li')) {
+            cleanup();
+        }
+    });
 }
 
 /**
@@ -1141,6 +1186,40 @@ const selectExcel = async (url) => {
               break;
             }
           }
+        },
+        mounted: function() {
+          console.log('Luckysheet 挂载完成');
+          
+          // 多次尝试设置冻结，确保生效
+          const trySetFrozen = (attempts = 0) => {
+            if (attempts >= 5) return; // 最多尝试5次
+            
+            setTimeout(() => {
+              try {
+                window.luckysheet.setFrozen({
+                  type: 'rangeRow',
+                  range: {
+                    row_focus: 2,
+                    column_focus: 0
+                  }
+                });
+                
+                // 验证是否成功设置
+                const config = window.luckysheet.getConfig();
+                if (!config.frozen) {
+                  console.log(`第 ${attempts + 1} 次尝试设置冻结`);
+                  trySetFrozen(attempts + 1);
+                } else {
+                  console.log('冻结设置成功');
+                }
+              } catch (error) {
+                console.error('设置冻结失败:', error);
+                trySetFrozen(attempts + 1);
+              }
+            }, 500 * (attempts + 1)); // 递增延时
+          };
+          
+          trySetFrozen();
         }
       });
 
@@ -1167,35 +1246,19 @@ const downloadExcel = () => {
 /**
  * 保存文档
  */
+
 const saveDocAndClose = async () => {
+  // 创建进度条
+  const loading = ElLoading.service({
+    lock: true,
+    text: '保存中...',
+    background: 'rgba(0, 0, 0, 0.7)'
+  })
+
   try {
     const sheets = window.luckysheet.getAllSheets()
-    
-    // 获取并保存每个sheet的列宽信息
-    sheets.forEach(sheet => {
-      // 确保存在 columnlen 对象
-      if (!sheet.config) {
-        sheet.config = {}
-      }
-      if (!sheet.config.columnlen) {
-        sheet.config.columnlen = {}
-      }
-
-      // 获取当前sheet的所有列宽信息
-      const columnlenObj = window.luckysheet.getColumnWidth(sheet.index)
-      
-      // 将列宽信息保存到sheet配置中
-      if (columnlenObj) {
-        sheet.config.columnlen = columnlenObj
-      }
-      
-      // 保存默认列宽
-      if (!sheet.config.defaultColWidth) {
-        sheet.config.defaultColWidth = 73 // luckysheet默认列宽
-      }
-    })
-
     const userStore = useUserStore()
+    
     const docData = {
       id: props.docId,
       title: '-' + userStore.user.nickname + '-' + getCurrentDateTime(),
@@ -1209,21 +1272,11 @@ const saveDocAndClose = async () => {
 
     if (docData.id && docData.id != '') {
       const response = await DocApi.updateDoc(docData)
-      console.log('保存文档和列宽信息:', {
-        sheetsCount: sheets.length,
-        hasColumnlen: sheets.map(s => !!s.config?.columnlen)
-      })
-      
       if (response || response > 0) {
         ElMessage.success('更新成功')
       }
     } else {
       const response = await DocApi.createDoc(docData)
-      console.log('创建文档和列宽信息:', {
-        sheetsCount: sheets.length,
-        hasColumnlen: sheets.map(s => !!s.config?.columnlen)
-      })
-      
       if (response || response > 0) {
         ElMessage.success('保存成功')
       }
@@ -1233,6 +1286,9 @@ const saveDocAndClose = async () => {
   } catch (error) {
     console.error('保存文档失败:', error)
     ElMessage.error('保存失败')
+  } finally {
+    // 无论成功失败都关闭进度条
+    loading.close()
   }
 }
 
@@ -1251,80 +1307,34 @@ function getCurrentDateTime() {
 /**
  * 保存并提交文档
  */
-const submmitDocAndClose = async () => {
+ const submmitDocAndClose = async () => {
+  // 创建进度条
+  const loading = ElLoading.service({
+    lock: true,
+    text: '保存并提交中...',
+    background: 'rgba(0, 0, 0, 0.7)'
+  })
+
   console.info("保存并提交文档")
-  console.info(props.processKey)
   try {
     const sheets = window.luckysheet.getAllSheets()
 
-    // 处理每个sheet的列宽和缩放
-    sheets.forEach(sheet => {
-      if (!sheet.config) {
-        sheet.config = {}
-      }
-
-      // 设置固定的列宽
-      sheet.config.columnlen = {
-        0: 150,  // 第一列宽度
-        1: 200,  // 第二列宽度
-        2: 180,  // 第三列宽度
-      }
-
-      // 处理其他列的宽度
-      for (let col = 3; col < (sheet.data[0]?.length || 0); col++) {
-        let maxWidth = 0
-        for (let row = 0; row < sheet.data.length; row++) {
-          const cell = sheet.data[row][col]
-          if (cell && cell.v) {
-            const contentWidth = String(cell.v).length * 8
-            maxWidth = Math.max(maxWidth, contentWidth)
-          }
-        }
-        sheet.config.columnlen[col] = Math.min(Math.max(maxWidth + 20, 60), 300)
-      }
-
-      // 设置默认行高
-      if (!sheet.config.rowlen) {
-        sheet.config.rowlen = {}
-      }
-      for (let row = 0; row < sheet.data.length; row++) {
-        sheet.config.rowlen[row] = 25
-      }
-
-      // 设置默认值
-      sheet.config.defaultColWidth = 80
-      sheet.config.defaultRowHeight = 25
-
-      // 设置打印缩放比例
-      if (!sheet.config.printInfo) {
-        sheet.config.printInfo = {}
-      }
-      sheet.config.printInfo.zoom = 55 // 设置为55%
-
-      // 设置视图缩放比例
-      if (sheet.index === window.luckysheet.getSheetIndex()) {
-        window.luckysheet.zoom(0.55) // 设置当前sheet的缩放比例
-      }
-    })
-
-    // 保存前先应用缩放
-    window.luckysheet.resize()
-
-    const userStore = useUserStore()
+    // 直接使用原始数据，不处理列宽
     const docData = {
       id: props.docId,
-      title: '-'+userStore.user.nickname+'-'+getCurrentDateTime(),
+      title: '-' + userStore.user.nickname + '-' + getCurrentDateTime(),
       content: JSON.stringify(sheets),
       createrusername: userStore.user.nickname,
       createuserid: userStore.user.id,
-      createTime: new Date(),
+      createTime: new Date().toISOString(),
       processInstanceId: docInstanceid.value,
       processKey: props.processKey
     }
-
-    const response = await DocApi.submmitDoc(docData)
-    console.log('response', response)
-    if (response || response>0) {
+ 
+    console.log('docData', docData)
+    const response11 = await DocApi.submmitDoc(docData)
+    console.log('response11', response11)
+    if (response11 || response11>0) {
       ElMessage.success('保存并提交成功')
     }
     // 关闭当前页签
@@ -1332,6 +1342,9 @@ const submmitDocAndClose = async () => {
   } catch (error) {
     console.error('保存并提交文档失败:', error)
     ElMessage.error('保存并提交失败')
+  } finally {
+    // 无论成功失败都关闭进度条
+    loading.close()
   }
 }
 
@@ -1351,42 +1364,58 @@ const close = () => {
 // !!! create luckysheet after mounted
 onMounted(() => {
   window.luckysheet.destroy();
-    window.luckysheet.create({
-      container: 'luckysheet',
-      lang: 'zh',
-      showinfobar: false,
+  window.luckysheet.create({
+    container: 'luckysheet',
+    lang: 'zh',
+    showinfobar: false,
     hook: hook,
     created: function() {
-      // 调试：打印第一行所有单元格的内容
-      const sheet = window.luckysheet.getSheetData();
-      if (sheet && sheet[0]) {
-        console.log('First row contents:');
-        sheet[0].forEach((cell, index) => {
-          if (cell && cell.v) {
-            console.log(`Cell ${index}:`, cell.v);
-          }
-        });
-      }
-
-      // 调试：打印 A1 单元格的内容
-      const config = window.luckysheet.getConfig();
-      const merges = config.merge || {};
+      console.log('Luckysheet 创建完成');
+    },
+    mounted: function() {
+      console.log('Luckysheet 挂载完成');
       
-      console.log('Checking A1 merged cell:');
-      for (let key in merges) {
-        const merge = merges[key];
-        if (merge.r === 0 && merge.c === 0) {
-          console.log('Found A1 merge:', merge);
-          console.log('Content:', sheet[merge.r][merge.c]?.v);
-        }
-      }
+      // 多次尝试设置冻结，确保生效
+      const trySetFrozen = (attempts = 0) => {
+        if (attempts >= 5) return; // 最多尝试5次
+        
+        setTimeout(() => {
+          try {
+            window.luckysheet.setFrozen({
+              type: 'rangeRow',
+              range: {
+                row_focus: 2,
+                column_focus: 0
+              }
+            });
+            
+            // 验证是否成功设置
+            const config = window.luckysheet.getConfig();
+            if (!config.frozen) {
+              console.log(`第 ${attempts + 1} 次尝试设置冻结`);
+              trySetFrozen(attempts + 1);
+            } else {
+              console.log('冻结设置成功');
+            }
+          } catch (error) {
+            console.error('设置冻结失败:', error);
+            trySetFrozen(attempts + 1);
+          }
+        }, 500 * (attempts + 1)); // 递增延时
+      };
+        const oldDialog = document.getElementById('project-selection-dialog')
+  if (oldDialog) {
+    oldDialog.remove()
+  }
+      trySetFrozen();
     }
   });
 
-  // 监听 ESC 键退出全屏
+  // 添加 ESC 键监听
   const handleEsc = (e) => {
     if (e.key === 'Escape' && isFullscreen.value) {
       isFullscreen.value = false
+      // 给浏览器一点时间来完成DOM更新
       setTimeout(() => {
         window.luckysheet.resize()
       }, 100)
@@ -1397,9 +1426,9 @@ onMounted(() => {
   initZoom()
 })
 
-onUnmounted(() => {
-  document.removeEventListener('keydown', handleEsc)
-})
+// onUnmounted(() => {
+//   document.removeEventListener('keydown', handleEsc)
+// })
 
 const loadData = (_fromPage, _docInstanceid, _data) => {
   fromPage.value = _fromPage;
@@ -1738,7 +1767,8 @@ const fetchPlanDetails = async () => {
     // 对每个组单独处理
     for (const group of result.groups) {
       // 只处理该组规格型号对应的物料
-      const groupMaterials = response.filter(item => item.spec === group.specValue)
+      // const groupMaterials = response.filter(item => item.spec === group.specValue)
+      const groupMaterials = response
       console.log('当前组的物料:', {
         groupStartRow: group.startRow,
         spec: group.specValue,
@@ -1755,7 +1785,7 @@ const fetchPlanDetails = async () => {
         
         if (colorBlockInfo) {
           const processedItem = {
-            spec: item.spec,
+            spec: group.specValue,
             material: item.invName,
             process: item.process,
             cycleTime: item.cycleTime,
@@ -1980,6 +2010,12 @@ const calculateTotalQuantity = async () => {
   }
 }
 
+// 处理项目选择
+const handleProjectSelect = (item) => {
+  if (currentSelectCallback.value) {
+    currentSelectCallback.value(item)
+  }
+}
 </script>
 
 <style lang="scss" scoped>

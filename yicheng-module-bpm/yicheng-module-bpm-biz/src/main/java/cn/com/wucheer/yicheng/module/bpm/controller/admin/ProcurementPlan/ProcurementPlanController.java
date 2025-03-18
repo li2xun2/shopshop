@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import cn.com.wucheer.yicheng.module.bpm.service.ProcurementPlan.ProcurementPlanService;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -27,8 +28,10 @@ public class ProcurementPlanController {
     // 采购计划列表
     @GetMapping("/getProcurementPlansBySpecs")
     public CommonResult<List<ProcurementPlanRespVo>> list(@RequestParam Map<String, String> specs) {
-        List<String> specsList = specs.values().stream().toList();
-        List<ProcurementPlanRespVo> list = procurementPlanService.getProcurementPlans(specsList)
+        List<String> specs1 = specs.values().stream().toList();
+        ArrayList<String> list1 = new ArrayList<>();
+        list1.add("123");
+        List<ProcurementPlanRespVo> list = procurementPlanService.getProcurementPlans(list1)
                 .stream()
                 .map(item -> new ProcurementPlanRespVo(
                         (String) item.get("spec"),

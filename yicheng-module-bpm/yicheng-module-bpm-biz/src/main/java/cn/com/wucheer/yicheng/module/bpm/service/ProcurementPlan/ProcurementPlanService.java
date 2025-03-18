@@ -8,4 +8,5 @@ import java.util.Map;
 
 public interface ProcurementPlanService {
     List<Map<String, Object>> getProcurementPlans(List<String> specs);
+    List<Map<String, Object>> getProcurementPlans(String specs);
 }

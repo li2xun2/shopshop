@@ -32,4 +32,9 @@ public class ProcurementPlanServiceImpl implements ProcurementPlanService {
 
          return procurementPlans;
     }
+
+    @Override
+    public List<Map<String, Object>> getProcurementPlans(String specs) {
+        return List.of();
+    }
 }
