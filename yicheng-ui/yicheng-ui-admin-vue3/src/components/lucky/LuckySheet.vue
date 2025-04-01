@@ -397,6 +397,12 @@ const userStore = useUserStore()
 // 添加一个变量来记录已处理的工程编号
 let processedProjectNumbers = new Map(); // 记录每个单元格位置的已处理值
 
+// 添加一个处理标记
+const processedCells = new Map();
+
+// 添加一个标记变量
+let isDialogOpen = false;
+
 // 触发文件上传
 const triggerUpload = () => {
   fileInput.value.click()
@@ -769,10 +775,10 @@ const hook = {
     if (!actualValue) return true;
 
     // 创建单元格位置的唯一键
-    const cellKey = `${r}-${c}`;
+    const cellKey = `${r}-${c}-${actualValue}`;
     
     // 如果该单元格的这个值已经处理过，直接返回
-    if (processedProjectNumbers.get(cellKey) === actualValue) {
+    if (processedCells.has(cellKey)) {
         return true;
     }
 
@@ -782,17 +788,16 @@ const hook = {
         console.log('模糊查询接口返回:', searchResponse);
 
         if (searchResponse && searchResponse.length > 0) {
+            // 标记该单元格已处理
+            processedCells.set(cellKey, true);
+            
             if (searchResponse.length === 1 && searchResponse[0] === actualValue) {
                 window.luckysheet.setCellValue(r, c, actualValue);
                 await fetchAndFillProjectDetails(actualValue, r);
-                // 记录已处理的值
-                processedProjectNumbers.set(cellKey, actualValue);
             } else {
                 openSelectionDialog(searchResponse, async selectedValue => {
                     window.luckysheet.setCellValue(r, c, selectedValue);
                     await fetchAndFillProjectDetails(selectedValue, r);
-                    // 记录已处理的值
-                    processedProjectNumbers.set(cellKey, selectedValue);
                 });
             }
         }
@@ -892,9 +897,18 @@ const hook = {
  * @param {Object} cellInfo - 单元格信息
  */
 function openSelectionDialog(projectList, onSelect, cellInfo) {
+    // 如果对话框已经打开，直接返回
+    if (isDialogOpen) {
+        return;
+    }
+
+    // 设置对话框打开标记
+    isDialogOpen = true;
+
     // 检查是否为空数组或无效数据
     if (!projectList || !Array.isArray(projectList) || projectList.length === 0) {
         console.log('无匹配数据');
+        isDialogOpen = false;  // 重置标记
         return;
     }
 
@@ -958,17 +972,19 @@ function openSelectionDialog(projectList, onSelect, cellInfo) {
 
     // 清理函数
     const cleanup = () => {
-        dialog.remove(); // 完全移除对话框而不是隐藏
+        dialog.remove();
+        isDialogOpen = false;  // 重置标记
     };
 
-    // 当对话框关闭时完全移除
+    // 修改关闭按钮点击事件
     dialog.querySelector('span[onclick]').onclick = () => {
         cleanup();
     };
 
-    // 点击选项时也完全移除
+    // 修改选项点击事件
     dialog.addEventListener('click', (e) => {
         if (e.target.closest('li')) {
+            onSelect(e.target.textContent);
             cleanup();
         }
     });
@@ -1941,7 +1957,7 @@ const updateStorageDates = async () => {
   }
 }
 
-// 合计台数功能
+// 修改计算台数函数，使其更新标题
 const calculateTotalQuantity = async () => {
   try {
     calculating.value = true
@@ -1951,57 +1967,51 @@ const calculateTotalQuantity = async () => {
 
     // 遍历每个组
     for (let groupStart = 0; groupStart < sheetData.length; groupStart += GROUP_SIZE) {
-      // 在当前组内查找台数行
-      let quantityRow = -1
+      // 在当前组内查找入库行
+      let storageRow = -1
       for (let r = groupStart; r < Math.min(groupStart + GROUP_SIZE, sheetData.length); r++) {
-        if (sheetData[r]?.[0]?.v?.toString().includes('台数')) {
-          quantityRow = r
+        // 检查第三列是否包含"入库"
+        if (sheetData[r]?.[2]?.v?.toString().includes('入库')) {
+          storageRow = r
           break
         }
       }
 
-      if (quantityRow !== -1) {
-        // 获取台数行第二列的值
-        const quantityCell = sheetData[quantityRow][1]
-        if (quantityCell?.v && !isNaN(quantityCell.v)) {
-          const quantity = parseFloat(quantityCell.v)
-          totalQuantity += quantity
-          console.log(`组 ${Math.floor(groupStart / GROUP_SIZE) + 1} 台数:`, quantity)
+      if (storageRow !== -1) {
+        // 在入库行中查找包含数字的单元格
+        for (let c = 0; c < (sheetData[storageRow]?.length || 0); c++) {
+          const cell = sheetData[storageRow][c]
+          if (cell?.v && !isNaN(parseFloat(cell.v))) {
+            const quantity = parseFloat(cell.v)
+            totalQuantity += quantity
+            console.log(`组 ${Math.floor(groupStart / GROUP_SIZE) + 1} 入库台数:`, quantity)
+            break // 找到第一个数字就停止
+          }
         }
       }
     }
 
-    // 获取标题单元格
-    const titleCell = sheetData[0][0]
-    if (titleCell?.v) {
-      // 移除旧的合计数量（如果存在）
-      let title = titleCell.v.toString()
-      title = title.replace(/\s*\(\d+台\)$/, '')
-      
-      // 添加新的合计数量
-      const newTitle = `${title} (${totalQuantity}台)`
-      window.luckysheet.setCellValue(0, 0, newTitle)
-      
-      // 如果标题是合并单元格，需要更新合并单元格的值
-      const config = window.luckysheet.getConfig()
-      const merges = config.merge || {}
-      for (let key in merges) {
-        const merge = merges[key]
-        if (merge.r === 0 && merge.c === 0) {
-          // 更新合并单元格的样式
-          window.luckysheet.setCellFormat(0, 0, {
-            v: newTitle,
-            m: newTitle,
-            ct: { fa: '@', t: 'g' }
-          })
-          break
-        }
+    console.log('总台数:', totalQuantity)
+    
+    // 找到标题单元格并更新
+    const titleCell = findTitleCell();
+    if (titleCell) {
+      const currentTitle = window.luckysheet.getCellValue(titleCell.row, titleCell.col);
+      // 检查标题是否已包含台数信息
+      if (currentTitle && !currentTitle.includes('合计')) {
+        // 更新标题，添加合计信息
+        window.luckysheet.setCellValue(
+          titleCell.row, 
+          titleCell.col, 
+          `${currentTitle} (合计: ${totalQuantity}台)`
+        );
+      } else if (currentTitle) {
+        // 如果已包含合计信息，则替换
+        const newTitle = currentTitle.replace(/\(合计:.*台\)/, `(合计: ${totalQuantity}台)`);
+        window.luckysheet.setCellValue(titleCell.row, titleCell.col, newTitle);
       }
     }
-
-    window.luckysheet.refresh()
-    ElMessage.success(`合计台数：${totalQuantity}`)
-
+    
   } catch (error) {
     console.error('计算台数失败:', error)
     ElMessage.error('计算台数失败')
