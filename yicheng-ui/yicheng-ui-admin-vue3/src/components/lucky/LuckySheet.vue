@@ -1965,51 +1965,48 @@ const calculateTotalQuantity = async () => {
     const GROUP_SIZE = 11 // 每组的行数
     let totalQuantity = 0
 
+    console.log('开始计算总台数...')
+
     // 遍历每个组
     for (let groupStart = 0; groupStart < sheetData.length; groupStart += GROUP_SIZE) {
       // 在当前组内查找入库行
       let storageRow = -1
       for (let r = groupStart; r < Math.min(groupStart + GROUP_SIZE, sheetData.length); r++) {
         // 检查第三列是否包含"入库"
-        if (sheetData[r]?.[2]?.v?.toString().includes('入库')) {
+        const cellValue = sheetData[r]?.[2]?.v?.toString()
+        if (cellValue?.includes('入库')) {
           storageRow = r
+          console.log(`第 ${Math.floor(groupStart / GROUP_SIZE) + 1} 组找到入库行: ${r}`)
           break
         }
       }
 
       if (storageRow !== -1) {
-        // 在入库行中查找包含数字的单元格
-        for (let c = 0; c < (sheetData[storageRow]?.length || 0); c++) {
+        // 在入库行中查找包含数字的单元格，从第四列开始（索引3）
+        for (let c = 3; c < (sheetData[storageRow]?.length || 0); c++) {
           const cell = sheetData[storageRow][c]
           if (cell?.v && !isNaN(parseFloat(cell.v))) {
             const quantity = parseFloat(cell.v)
             totalQuantity += quantity
-            console.log(`组 ${Math.floor(groupStart / GROUP_SIZE) + 1} 入库台数:`, quantity)
+            console.log(`第 ${Math.floor(groupStart / GROUP_SIZE) + 1} 组入库台数: ${quantity}`)
+            console.log(`当前累计总台数: ${totalQuantity}`)
             break // 找到第一个数字就停止
           }
         }
       }
     }
 
-    console.log('总台数:', totalQuantity)
+    console.log('\n最终总台数:', totalQuantity)
     
     // 找到标题单元格并更新
     const titleCell = findTitleCell();
     if (titleCell) {
       const currentTitle = window.luckysheet.getCellValue(titleCell.row, titleCell.col);
-      // 检查标题是否已包含台数信息
-      if (currentTitle && !currentTitle.includes('合计')) {
-        // 更新标题，添加合计信息
-        window.luckysheet.setCellValue(
-          titleCell.row, 
-          titleCell.col, 
-          `${currentTitle} (合计: ${totalQuantity}台)`
-        );
-      } else if (currentTitle) {
-        // 如果已包含合计信息，则替换
-        const newTitle = currentTitle.replace(/\(合计:.*台\)/, `(合计: ${totalQuantity}台)`);
-        window.luckysheet.setCellValue(titleCell.row, titleCell.col, newTitle);
-      }
+      const newTitle = currentTitle.includes('合计') 
+        ? currentTitle.replace(/\(合计:.*台\)/, `(合计: ${totalQuantity}台)`)
+        : `${currentTitle} (合计: ${totalQuantity}台)`;
+      console.log('更新后的标题:', newTitle)
+      window.luckysheet.setCellValue(titleCell.row, titleCell.col, newTitle);
     }
     
   } catch (error) {
