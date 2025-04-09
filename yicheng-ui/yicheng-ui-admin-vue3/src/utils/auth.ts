@@ -17,17 +17,24 @@ export const getTokenFromUrl = (): string | null => {
 export const getAccessToken = () => {
 
   // 优先从cookie中获取token
-
+  let accessToken = wsCache.get(AccessTokenKey)
   const token = getTokenFromUrl();
 
-  // 此处与TokenKey相同，此写法解决初始化时Cookies中不存在TokenKey报错
-  let accessToken = wsCache.get(AccessTokenKey)
-  if(!accessToken){
-    accessToken = token;
+  if(token){
+    console.log("通过token登录")
+    console.log(token)
+    wsCache.set("loginType", "token");//通过token登录
     wsCache.set("ACCESS_TOKEN", token)
+    accessToken = wsCache.get(AccessTokenKey)
+     // 清除URL中的token参数
+    removeTokenAndReload();
+  }else{
+    if(!accessToken){
+      accessToken = token;
+      wsCache.set("ACCESS_TOKEN", token)
+    }
   }
-  // 清除URL中的token参数
-  removeTokenAndReload();
+ 
   return accessToken ? accessToken : wsCache.get('ACCESS_TOKEN')
 }
 

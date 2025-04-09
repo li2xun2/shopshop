@@ -54,8 +54,13 @@ export const useUserStore = defineStore('admin-user', {
         return null
       }
       let userInfo = wsCache.get(CACHE_KEY.USER)
+      
       if (!userInfo) {
         userInfo = await getInfo()
+      }else{
+        if(wsCache.get("loginType") == "token"){
+          userInfo = await getInfo()
+        }
       }
       this.permissions = userInfo.permissions
       this.roles = userInfo.roles

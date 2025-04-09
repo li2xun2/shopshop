@@ -157,6 +157,9 @@ import { usePermissionStore } from '@/store/modules/permission'
 import * as LoginApi from '@/api/login'
 import { LoginStateEnum, useFormValid, useLoginState } from './useLogin'
 
+import {useCache } from '@/hooks/web/useCache'
+const { wsCache } = useCache()
+
 defineOptions({ name: 'LoginForm' })
 
 const { t } = useI18n()
@@ -271,6 +274,7 @@ const handleLogin = async (params) => {
       authUtil.removeLoginForm()
     }
     authUtil.setToken(res)
+    wsCache.set("loginType", "password");//通过密码登录
     if (!redirect.value) {
       redirect.value = '/'
     }
