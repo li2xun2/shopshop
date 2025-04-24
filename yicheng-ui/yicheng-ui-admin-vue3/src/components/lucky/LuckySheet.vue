@@ -1001,7 +1001,8 @@ async function fetchAndFillProjectDetails(projectNumber, row) {
         const response = await WaterCoolingProgramApi.getWaterCoolingProgramByCode(projectNumber);
         console.log('API 响应:', response);
 
-        if (response && (response.code === 200 || response.customerNumber)) {
+        //if (response && (response.code === 200 || response.customerNumber)) {
+		if (response) {
             const apiData = response.data || response;
             console.log('获取到的数据:', apiData);
 
