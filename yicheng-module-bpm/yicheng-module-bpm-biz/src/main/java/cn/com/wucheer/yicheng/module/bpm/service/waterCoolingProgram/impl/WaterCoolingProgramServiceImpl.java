@@ -25,28 +25,53 @@ public class WaterCoolingProgramServiceImpl implements WaterCoolingProgramServic
     @Override
     public WaterCoolingProgramRespVo getWaterCoolingProgramByCode(String code) {
         // SQL 查询
+//        String sql = """
+//        SELECT
+//            smso.id,
+//           cp.DescFlexField_PrivateDescSeg17 as quantity,
+//            cim.SPECS AS model,
+//            smso.DescFlexField_PrivateDescSeg17 AS manufactureNumber,
+//            ccst.name AS orderUnit,
+//            smso.DescFlexField_PrivateDescSeg2 AS endUser,
+//            smso.DescFlexField_PrivateDescSeg3 AS customerNumber,
+//            smso.DescFlexField_PrivateDescSeg10 AS paintColor,
+//            smso.DescFlexField_PrivateDescSeg1 AS paintThickness,
+//            sssl.RequireDate AS deliveryDate,
+//            sssl.deliverydate AS storageDate
+//        FROM SM_SOLine smso
+//            LEFT JOIN CBO_Project cp ON cp.id = smso.Project
+//            LEFT JOIN SM_SO so ON so.id = smso.id
+//            LEFT JOIN CBO_ItemMaster cim ON smso.ItemInfo_ItemID = cim.id
+//            LEFT JOIN CBO_CustomerSite ccs ON ccs.id = smso.ShipToSite_CustomerSite
+//            LEFT JOIN CBO_CustomerSite_Trl ccst ON ccst.id = ccs.id
+//            LEFT JOIN SM_SOShipline sssl ON sssl.soline = smso.id
+//        WHERE cp.code = '%s'
+//    """.formatted(code);
+        
+    	/** changed by hanmanyi at 2025-04-24  最终用户/顾客编号/制造编号 改为取自项目主档里的自定义字段11、9和18**/
+    	/** 涂装颜色和幽默厚度 改为取自项目主档里的自定义字段5和6**/
         String sql = """
-        SELECT
-            smso.id,
-           cp.DescFlexField_PrivateDescSeg17 as quantity,
-            cim.SPECS AS model,
-            smso.DescFlexField_PrivateDescSeg17 AS manufactureNumber,
-            ccst.name AS orderUnit,
-            smso.DescFlexField_PrivateDescSeg2 AS endUser,
-            smso.DescFlexField_PrivateDescSeg3 AS customerNumber,
-            smso.DescFlexField_PrivateDescSeg10 AS paintColor,
-            smso.DescFlexField_PrivateDescSeg1 AS paintThickness,
-            sssl.RequireDate AS deliveryDate,
-            sssl.deliverydate AS storageDate
-        FROM SM_SOLine smso
-            LEFT JOIN CBO_Project cp ON cp.id = smso.Project
-            LEFT JOIN SM_SO so ON so.id = smso.id
-            LEFT JOIN CBO_ItemMaster cim ON smso.ItemInfo_ItemID = cim.id
-            LEFT JOIN CBO_CustomerSite ccs ON ccs.id = smso.ShipToSite_CustomerSite
-            LEFT JOIN CBO_CustomerSite_Trl ccst ON ccst.id = ccs.id
-            LEFT JOIN SM_SOShipline sssl ON sssl.soline = smso.id
-        WHERE cp.code = '%s'
-    """.formatted(code);
+                SELECT
+                    smso.id,
+                   cp.DescFlexField_PrivateDescSeg17 as quantity,
+                    cim.SPECS AS model,
+                    cp.DescFlexField_PrivateDescSeg18 AS manufactureNumber,
+                    ccst.name AS orderUnit,
+                    cp.DescFlexField_PrivateDescSeg11 AS endUser,
+                    cp.DescFlexField_PrivateDescSeg9 AS customerNumber,
+                    cp.DescFlexField_PrivateDescSeg5 AS paintColor,
+                    cp.DescFlexField_PrivateDescSeg6 AS paintThickness,
+                    sssl.RequireDate AS deliveryDate,
+                    sssl.deliverydate AS storageDate
+                FROM SM_SOLine smso
+                    LEFT JOIN CBO_Project cp ON cp.id = smso.Project
+                    LEFT JOIN SM_SO so ON so.id = smso.so
+                    LEFT JOIN CBO_ItemMaster cim ON smso.ItemInfo_ItemID = cim.id
+                    LEFT JOIN CBO_CustomerSite ccs ON ccs.id = smso.ShipToSite_CustomerSite
+                    LEFT JOIN CBO_CustomerSite_Trl ccst ON ccst.id = ccs.id
+                    LEFT JOIN SM_SOShipline sssl ON sssl.soline = smso.id
+                WHERE cp.code = '%s'
+            """.formatted(code);
 
         // 执行 SQL 查询
         List<Map<String, Object>> result = jdbcUtil.queryDataBySQL(sql);
