@@ -130,6 +130,7 @@
   <ContentWrap>
     <el-table v-loading="loading" :data="list">
       <el-table-column label="流程名称" align="center" prop="name" min-width="200px" fixed="left" />
+      <!--
       <el-table-column
         label="流程分类"
         align="center"
@@ -137,6 +138,7 @@
         min-width="100"
         fixed="left"
       />
+      -->
       <!-- TODO @芋艿：摘要 -->
       <!-- TODO tuituiji：参考钉钉；1）审批中时，展示审批任务；2）非审批中，展示状态 -->
       <el-table-column label="流程状态" prop="status" width="120">
@@ -163,25 +165,34 @@
           {{ scope.row.durationInMillis > 0 ? formatPast2(scope.row.durationInMillis) : '-' }}
         </template>
       </el-table-column>
+      -->
       <el-table-column label="当前审批任务" align="center" prop="tasks" min-width="120px">
         <template #default="scope">
-          <el-button type="primary" v-for="task in scope.row.tasks" :key="task.id" link>
-            <span>{{ task.name }}</span>
-          </el-button>
+          <span>{{ scope.row.tasks?scope.row.tasks[0].name:'' }}</span>
         </template>
       </el-table-column>
-      -->
+      
       <el-table-column label="操作" align="center" fixed="right" width="180">
         <template #default="scope">
 
           <el-button
             link
             type="primary"
-            v-if="scope.row.status === -1"
+            v-if="scope.row.status === -1 || (scope.row.tasks && scope.row.tasks[0] && (scope.row.tasks[0].name == '发起人' || scope.row.tasks[0].name == '编制'))"
             v-hasPermi="['bpm:process-instance:cancel']"
             @click="handleEdit(scope.row.id)"
           >
             修改
+          </el-button>
+
+          <el-button
+            link
+            type="primary"
+            v-if="scope.row.status === 1 && !(scope.row.tasks && scope.row.tasks[0] && (scope.row.tasks[0].name == '发起人' || scope.row.tasks[0].name == '编制'))"
+            v-hasPermi="['bpm:process-instance:cancel']"
+            @click="handleBack(scope.row)"
+          >
+            撤回
           </el-button>
 
           <el-button
@@ -236,6 +247,7 @@ import { CategoryApi, CategoryVO } from '@/api/bpm/category'
 import { ProcessInstanceVO } from '@/api/bpm/processInstance'
 import * as DefinitionApi from '@/api/bpm/definition'
 import { useUserStore } from '@/store/modules/user'
+import * as TaskApi from '@/api/bpm/task'
 
 defineOptions({ name: 'BpmProcessInstanceMy' })
 
@@ -315,6 +327,31 @@ const handleDetail = (row: ProcessInstanceVO) => {
       id: row.id//如果是流程表单传实例id，如果是业务表单传单据id
     }
   })
+}
+
+
+/** 处理撤回：参考的退回实现 */
+const handleBack = async (row: ProcessInstanceVO) => {
+
+    // 1.1 校验表单--当前审批节点为流程第一个节点，才支持退回
+    console.log('row', row);
+    // 二次确认
+    const { value } = await ElMessageBox.prompt('请输入撤回原因', '撤回流程', {
+      confirmButtonText: t('common.ok'),
+      cancelButtonText: t('common.cancel'),
+      inputPattern: /^[\s\S]*.*\S[\s\S]*$/, // 判断非空，且非空格
+      inputErrorMessage: '撤回原因不能为空'
+    })
+
+    // 1.2 提交撤回
+    const data = {
+      id: row.tasks[0].id,
+      reason: value
+    }
+
+    await TaskApi.getbackTask(data)
+    message.success('操作成功');
+
 }
 
 /** 修改 */

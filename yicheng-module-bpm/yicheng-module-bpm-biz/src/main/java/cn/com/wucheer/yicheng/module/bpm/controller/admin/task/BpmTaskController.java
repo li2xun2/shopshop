@@ -168,6 +168,16 @@ public class BpmTaskController {
         taskService.returnTask(getLoginUserId(), reqVO);
         return success(true);
     }
+    
+    @PutMapping("/getback")
+    @Operation(summary = "撤回任务", description = "用于【流程详情】的【撤回】按钮")
+    public CommonResult<Boolean> getbackTask(@Valid @RequestBody BpmTaskGetbackReqVO reqVO) {
+    	List<UserTask> userTaskList = taskService.getUserTaskListByReturn(reqVO.getId());
+     	//设置退回节点为初始节点；
+     	reqVO.setTargetTaskDefinitionKey(userTaskList.get(0).getId());
+        taskService.getbackTask(getLoginUserId(), reqVO);
+        return success(true);
+    }
 
     @PutMapping("/delegate")
     @Operation(summary = "委派任务", description = "用于【流程详情】的【委派】按钮")

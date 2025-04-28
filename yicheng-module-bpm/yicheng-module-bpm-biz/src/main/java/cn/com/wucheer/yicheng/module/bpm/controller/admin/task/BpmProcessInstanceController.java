@@ -70,6 +70,7 @@ public class BpmProcessInstanceController {
         // 拼接返回
         Map<String, List<Task>> taskMap = taskService.getTaskMapByProcessInstanceIds(
                 convertList(pageResult.getList(), HistoricProcessInstance::getId));
+        
         Map<String, ProcessDefinition> processDefinitionMap = processDefinitionService.getProcessDefinitionMap(
                 convertSet(pageResult.getList(), HistoricProcessInstance::getProcessDefinitionId));
         

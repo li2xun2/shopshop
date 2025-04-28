@@ -205,6 +205,14 @@ public interface BpmTaskService {
      * @param reqVO  退回的任务key和当前所在的任务ID
      */
     void returnTask(Long userId, BpmTaskReturnReqVO reqVO);
+    
+    /**
+     * 将任务撤回到指定的 targetDefinitionKey 位置
+     *
+     * @param userId 用户编号
+     * @param reqVO  退回的任务key和当前所在的任务ID
+     */
+    void getbackTask(Long userId, BpmTaskGetbackReqVO reqVO);
 
     /**
      * 将指定任务委派给其他人处理，等接收人处理后再回到原审批人手中审批

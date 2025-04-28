@@ -77,6 +77,11 @@ export const returnTask = async (data: any) => {
   return await request.put({ url: '/bpm/task/return', data })
 }
 
+// 撤回
+export const getbackTask = async (data: any) => {
+  return await request.put({ url: '/bpm/task/getback', data })
+}
+
 // 委派
 export const delegateTask = async (data: any) => {
   return await request.put({ url: '/bpm/task/delegate', data })
