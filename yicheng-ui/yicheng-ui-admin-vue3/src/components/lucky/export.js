@@ -174,8 +174,8 @@ var setStyleAndValue = function(cellArr, worksheet) {
     row.every(function(cell, columnid) {
       if (!cell) return true
       
-      // 只打印标题包含"日期"的单元格
-      if (row[0] && row[0].v && row[0].v.toString().includes('日期')) {
+      // 只打印标题包含"日期"的行中有值的单元格
+      if (row[0] && row[0].v && row[0].v.toString().includes('日期') && cell.v !== undefined) {
         console.log(`日期单元格 [${rowid + 1},${columnid + 1}]:`, {
           值: cell.v,
           类型: typeof cell.v
@@ -183,7 +183,6 @@ var setStyleAndValue = function(cellArr, worksheet) {
       }
 
       let fill = fillConvert(cell.bg)
-
       let font = fontConvert(
         cell.ff,
         cell.fc,
@@ -212,6 +211,17 @@ var setStyleAndValue = function(cellArr, worksheet) {
           // 设置单元格格式为日期
           worksheet.getCell(rowid + 1, columnid + 1).numFmt = 'yyyy-mm-dd'
           console.log(`已设置日期格式:`, {
+            原始值: cell.v,
+            转换后: value,
+            格式: 'yyyy-mm-dd'
+          })
+        } else if (typeof cell.v === 'number' && cell.v > 40000) {
+          // 处理Excel日期数字
+          console.log(`发现Excel日期数字 [${rowid + 1},${columnid + 1}]:`, cell.v)
+          const date = new Date((cell.v - 25569) * 86400 * 1000) // Excel日期转换为JS日期
+          value = date
+          worksheet.getCell(rowid + 1, columnid + 1).numFmt = 'yyyy-mm-dd'
+          console.log(`已转换Excel日期:`, {
             原始值: cell.v,
             转换后: value,
             格式: 'yyyy-mm-dd'
