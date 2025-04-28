@@ -1889,32 +1889,52 @@ const toggleFullscreen = () => {
 // 更新入库日期的处理函数
 const updateStorageDates = async () => {
   try {
+    console.log('开始更新入库日期...')
     updating.value = true
     const sheetData = window.luckysheet.getSheetData()
     const GROUP_SIZE = 11 // 每组的行数
     
+    console.log('表格数据:', sheetData)
+    console.log('总行数:', sheetData.length)
+    
     // 遍历入库行的每一列
     for (let c = 1; c < (sheetData[0]?.length || 0); c++) {
+      console.log(`\n处理第 ${c} 列...`)
+      
       // 遍历每个组
       for (let groupStart = 0; groupStart < sheetData.length; groupStart += GROUP_SIZE) {
-        // 在当前组内查找入库行
+        console.log(`\n处理第 ${Math.floor(groupStart / GROUP_SIZE) + 1} 组...`)
+        
+        // 从每组最后一行开始倒着查找入库行
+        const groupEnd = Math.min(groupStart + GROUP_SIZE - 1, sheetData.length - 1)
         let storageRow = -1
-        for (let r = groupStart; r < Math.min(groupStart + GROUP_SIZE, sheetData.length); r++) {
+        
+        // 倒序遍历该组
+        for (let r = groupEnd; r >= groupStart; r--) {
           if (sheetData[r]?.[0]?.v?.toString().includes('入库')) {
             storageRow = r
+            console.log(`找到入库行: ${r}`)
             break
           }
         }
 
-        if (storageRow === -1) continue // 如果该组没有入库行，跳过
+        if (storageRow === -1) {
+          console.log('该组未找到入库行，跳过')
+          continue
+        }
 
         const cell = sheetData[storageRow][c]
+        console.log(`入库行 ${storageRow} 列 ${c} 的单元格值:`, cell?.v)
+        
         // 只处理有数字的单元格
         if (cell?.v && !isNaN(cell.v)) {
           // 获取该列第二行的日期（日）
           const dateCell = sheetData[1][c]
+          console.log(`日期单元格值:`, dateCell?.v)
+          
           if (dateCell?.v && !isNaN(dateCell.v)) {
             const day = parseInt(dateCell.v)
+            console.log(`解析出的日期: ${day}`)
             
             // 获取年月
             let yearMonth = ''
@@ -1923,6 +1943,7 @@ const updateStorageDates = async () => {
               const headerCell = sheetData[0][i]
               if (headerCell?.v?.toString().includes('年')) {
                 yearMonth = headerCell.v
+                console.log(`找到年月信息: ${yearMonth}`)
                 break
               }
             }
@@ -1936,18 +1957,30 @@ const updateStorageDates = async () => {
                 const dayStr = day.toString().padStart(2, '0')
                 const formattedDate = `${year}-${month}-${dayStr}`
                 
+                console.log(`格式化后的完整日期: ${formattedDate}`)
+                
                 // 更新该组内入库行的第二列（B列，索引为1）
                 window.luckysheet.setCellValue(storageRow, 1, formattedDate)
+                console.log(`已更新入库日期: ${formattedDate}`)
                 // 找到一个有效日期后就可以跳出当前组的处理
                 break
+              } else {
+                console.log('年月格式不匹配:', yearMonth)
               }
+            } else {
+              console.log('未找到年月信息')
             }
+          } else {
+            console.log('日期单元格无效')
           }
+        } else {
+          console.log('单元格值无效或不是数字')
         }
       }
     }
 
     window.luckysheet.refresh()
+    console.log('入库日期更新完成')
     ElMessage.success('入库日期更新完成')
     
   } catch (error) {

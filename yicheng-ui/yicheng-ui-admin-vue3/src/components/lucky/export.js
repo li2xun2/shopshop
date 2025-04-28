@@ -12,15 +12,84 @@ const exportExcel = function(luckysheet, value) {
     luckysheet = [luckysheet]
   }
   luckysheet.forEach(function(table) {
-    if (table.data.length === 0) return  true
-    // ws.getCell('B2').fill = fills.
-    const worksheet = workbook.addWorksheet(table.name)
+    if (table.data.length === 0) return true
+    // 创建工作表时设置默认列宽和缩放比例
+    const worksheet = workbook.addWorksheet(table.name, {
+      properties: {
+        defaultColWidth: 30,  // 增加默认列宽
+        defaultRowHeight: 25, // 增加默认行高
+        zoomScale: 40,      // 调整缩放比例
+        showGridLines: true  // 显示网格线
+      }
+    })
+
+    // 设置具体的列宽 (增加宽度值)
+    worksheet.columns = [
+      { width: 30 },  // A列
+      { width: 60 },  // B列
+      { width: 40 },  // C列
+      { width: 25 },  // D列
+      { width: 25 },  // E列
+      { width: 25 },  // F列
+      { width: 25 },  // G列
+      { width: 25 },  // H列
+      { width: 25 },  // I列
+      { width: 25 }   // J列
+    ]
+
+    // 设置视图选项
+    worksheet.views = [
+      {
+        state: 'frozen',
+        xSplit: 0,
+        ySplit: 2,  // 冻结前两行
+        topLeftCell: 'A3',
+        activeCell: 'A1',
+        zoomScale: 40  // 设置视图缩放比例
+      }
+    ]
+
     const merge = (table.config && table.config.merge) || {}
     const borderInfo = (table.config && table.config.borderInfo) || {}
     // 3.设置单元格合并,设置单元格边框,设置单元格样式,设置值
     setStyleAndValue(table.data, worksheet)
     setMerge(merge, worksheet)
     setBorder(borderInfo, worksheet)
+
+    // 设置打印区域和打印设置
+    worksheet.pageSetup = {
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      paperSize: 9,      // A4纸
+      orientation: 'landscape', // 改为横向
+      margins: {         // 调整页边距
+        left: 0.5,
+        right: 0.5,
+        top: 0.5,
+        bottom: 0.5,
+        header: 0.3,
+        footer: 0.3
+      },
+      scale: 85  // 设置打印缩放
+    }
+
+    // 设置所有单元格的日期格式
+    worksheet.eachRow((row, rowNumber) => {
+      row.eachCell((cell, colNumber) => {
+        if (cell.value && typeof cell.value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(cell.value)) {
+          const [year, month, day] = cell.value.split('-').map(Number)
+          // 使用 ExcelJS 的日期转换方法
+          const excelDate = new Date(Date.UTC(year, month - 1, day))
+          cell.value = {
+            date: excelDate,
+            type: 'date'
+          }
+          cell.numFmt = 'yyyy-mm-dd'
+        }
+      })
+    })
+
     return true
   })
 
@@ -90,9 +159,29 @@ var setBorder = function(luckyBorderInfo, worksheet) {
 }
 var setStyleAndValue = function(cellArr, worksheet) {
   if (!Array.isArray(cellArr)) return
+  console.log('开始处理单元格数据...')
+  
   cellArr.forEach(function(row, rowid) {
+    // 只打印标题包含"日期"的行
+    if (row[0] && row[0].v && row[0].v.toString().includes('日期')) {
+      console.log(`\n日期相关行 ${rowid + 1}:`, {
+        标题: row[0].v,
+        值: row[1]?.v,
+        类型: typeof row[1]?.v
+      })
+    }
+    
     row.every(function(cell, columnid) {
       if (!cell) return true
+      
+      // 只打印标题包含"日期"的单元格
+      if (row[0] && row[0].v && row[0].v.toString().includes('日期')) {
+        console.log(`日期单元格 [${rowid + 1},${columnid + 1}]:`, {
+          值: cell.v,
+          类型: typeof cell.v
+        })
+      }
+
       let fill = fillConvert(cell.bg)
 
       let font = fontConvert(
@@ -110,18 +199,31 @@ var setStyleAndValue = function(cellArr, worksheet) {
       if (cell.f) {
         value = { formula: cell.f, result: cell.v }
       } else if (!cell.v && cell.ct && cell.ct.s) {
-        // xls转为xlsx之后，内部存在不同的格式，都会进到富文本里，即值不存在与cell.v，而是存在于cell.ct.s之后
-        // value = cell.ct.s[0].v
         cell.ct.s.forEach(arr => {
           value += arr.v
         })
       } else {
-        value = cell.v
+        // 处理日期格式
+        if (typeof cell.v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(cell.v)) {
+          console.log(`发现日期格式的单元格 [${rowid + 1},${columnid + 1}]:`, cell.v)
+          const [year, month, day] = cell.v.split('-').map(Number)
+          const date = new Date(year, month - 1, day)
+          value = date
+          // 设置单元格格式为日期
+          worksheet.getCell(rowid + 1, columnid + 1).numFmt = 'yyyy-mm-dd'
+          console.log(`已设置日期格式:`, {
+            原始值: cell.v,
+            转换后: value,
+            格式: 'yyyy-mm-dd'
+          })
+        } else {
+          value = cell.v
+        }
       }
-      //  style 填入到_value中可以实现填充色
+      
       let letter = createCellPos(columnid)
       let target = worksheet.getCell(letter + (rowid + 1))
-      // console.log('1233', letter + (rowid + 1))
+      
       for (const key in fill) {
         target.fill = fill
         break
@@ -133,6 +235,7 @@ var setStyleAndValue = function(cellArr, worksheet) {
       return true
     })
   })
+  console.log('单元格数据处理完成')
 }
 
 var fillConvert = function(bg) {
