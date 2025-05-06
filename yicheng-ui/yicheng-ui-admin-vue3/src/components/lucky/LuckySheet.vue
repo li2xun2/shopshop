@@ -323,6 +323,9 @@ const options = ref([
   { text: '测试'
     , value: '/lucksheet/excel/demo.xlsx',
   },
+  { text: '检验记录'
+  	, value: '/lucksheet/excel/jianyanjilu.xlsx',
+  },
   {
     text: '风冷计划.xlsx',
     value: 'http://www.wucheer.com.cn/luckysheet/templetes/fenglengjihua.xlsx'

@@ -166,13 +166,15 @@
         </template>
       </el-table-column>
       -->
+      <!--
       <el-table-column label="当前审批任务" align="center" prop="tasks" min-width="120px">
         <template #default="scope">
           <span>{{ scope.row.tasks?scope.row.tasks[0].name:'' }}</span>
         </template>
       </el-table-column>
+      -->
       
-      <el-table-column label="操作" align="center" fixed="right" width="180">
+      <el-table-column label="操作" align="center" fixed="right" width="200">
         <template #default="scope">
 
           <el-button
@@ -336,21 +338,22 @@ const handleBack = async (row: ProcessInstanceVO) => {
     // 1.1 校验表单--当前审批节点为流程第一个节点，才支持退回
     console.log('row', row);
     // 二次确认
-    const { value } = await ElMessageBox.prompt('请输入撤回原因', '撤回流程', {
+    await ElMessageBox.confirm('确定要撤回该流程吗？', '撤回流程', {
       confirmButtonText: t('common.ok'),
-      cancelButtonText: t('common.cancel'),
-      inputPattern: /^[\s\S]*.*\S[\s\S]*$/, // 判断非空，且非空格
-      inputErrorMessage: '撤回原因不能为空'
+      cancelButtonText: t('common.cancel')
     })
 
     // 1.2 提交撤回
     const data = {
       id: row.tasks[0].id,
-      reason: value
+      reason: '发起人自行撤回流程'
     }
 
     await TaskApi.getbackTask(data)
     message.success('操作成功');
+
+    // 刷新列表
+    await getList()
 
 }
 

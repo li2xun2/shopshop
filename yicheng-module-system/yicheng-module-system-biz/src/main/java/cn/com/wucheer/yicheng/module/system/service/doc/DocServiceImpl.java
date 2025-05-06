@@ -1,12 +1,18 @@
 package cn.com.wucheer.yicheng.module.system.service.doc;
 
 import static cn.com.wucheer.yicheng.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static cn.com.wucheer.yicheng.framework.web.core.util.WebFrameworkUtils.getLoginUserId;
 import static cn.com.wucheer.yicheng.module.system.enums.ErrorCodeConstants.DOC_NOT_EXISTS;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 
+import org.flowable.bpmn.model.UserTask;
 import org.flowable.engine.RuntimeService;
+import org.flowable.task.api.Task;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -14,8 +20,10 @@ import cn.com.wucheer.yicheng.framework.common.pojo.PageResult;
 import cn.com.wucheer.yicheng.framework.common.util.object.BeanUtils;
 import cn.com.wucheer.yicheng.module.bpm.api.task.BpmProcessInstanceApi;
 import cn.com.wucheer.yicheng.module.bpm.api.task.dto.BpmProcessInstanceCreateReqDTO;
+import cn.com.wucheer.yicheng.module.bpm.controller.admin.task.vo.task.BpmTaskApproveReqVO;
 import cn.com.wucheer.yicheng.module.bpm.enums.task.BpmProcessInstanceStatusEnum;
 import cn.com.wucheer.yicheng.module.bpm.framework.flowable.core.enums.BpmnVariableConstants;
+import cn.com.wucheer.yicheng.module.bpm.service.task.BpmTaskService;
 import cn.com.wucheer.yicheng.module.system.controller.admin.doc.vo.DocPageReqVO;
 import cn.com.wucheer.yicheng.module.system.controller.admin.doc.vo.DocSaveReqVO;
 import cn.com.wucheer.yicheng.module.system.dal.dataobject.doc.DocDO;
@@ -46,6 +54,9 @@ public class DocServiceImpl implements DocService {
 
     @Resource
     private RuntimeService runtimeService;
+    
+    @Resource
+    private BpmTaskService taskService;
     
     @Override
     public Long createDoc(DocSaveReqVO createReqVO) {
@@ -107,6 +118,30 @@ public class DocServiceImpl implements DocService {
     		// 更新 BPM 流程状态
     		runtimeService.setVariable(doc.getProcessInstanceId(), BpmnVariableConstants.PROCESS_INSTANCE_VARIABLE_STATUS,
                     BpmProcessInstanceStatusEnum.RUNNING.getStatus());
+    		
+    		//撤回后修改，退回后修改，点击保存并提交，应该是提交到下一节点。
+    		List<String> list = new ArrayList<String>();
+    		list.add(doc.getProcessInstanceId());
+    		Map<String, List<Task>> taskMap = taskService.getTaskMapByProcessInstanceIds(list);
+    		if(taskMap !=null) {
+    			System.out.println(taskMap);
+    			List<Task>  tasks = taskMap.get(doc.getProcessInstanceId());
+    			for (Iterator iterator = tasks.iterator(); iterator.hasNext();) {
+    				Task task = (Task) iterator.next();
+					String id = task.getId();
+//					String name = task.getName();
+					String key = task.getTaskDefinitionKey();
+					
+					//暂时只接受 退回到初始节点 后直接保存并提交
+					if("StartUserNode".equals(key)) {
+						BpmTaskApproveReqVO reqVO = new BpmTaskApproveReqVO();
+			    		reqVO.setId(id);
+			    		reqVO.setReason("撤回/退回 修改后再提交");
+			    		taskService.approveTask(getLoginUserId(), reqVO);
+			    		break;
+					}
+				}
+    		}
     	}
     	
         
