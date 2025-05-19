@@ -862,36 +862,182 @@ const hook = {
     }
   },
 
-  cellMousedown: async function(cell, position, sheet, ctx) {
-    if (position.r === 0 && position.c === 0) {
-      const config = window.luckysheet.getConfig();
-      const merges = config.merge || {};
-      
-      for (let key in merges) {
-        const merge = merges[key];
-        if (merge.r === 0 && merge.c === 0 && 
-            position.r >= merge.r && position.r < merge.r + merge.rs && 
-            position.c >= merge.c && position.c < merge.c + merge.cs) {
-          
-          dialogVisible.value = true;
-          await fetchPlanDetails();
-          return false;
+  // 使用原生DOM覆盖div实现Excel风格行列高亮，完全不干扰选择
+  cellMousedown: function(cell, position) {
+    console.log('cellMousedown 事件触发', position);
+    if (!position) return true;
+    
+    // 记录单击点的坐标
+    const mouseEvent = window.event || {};
+    
+    // 短延迟，等待选择完成
+    setTimeout(function() {
+      try {
+        // 1. 移除可能已存在的高亮元素
+        var existingHighlights = document.querySelectorAll('.luckysheet-highlight-overlay');
+        for (var i = 0; i < existingHighlights.length; i++) {
+          if (existingHighlights[i].parentNode) {
+            existingHighlights[i].parentNode.removeChild(existingHighlights[i]);
+          }
         }
+        
+        // 2. 获取表格容器
+        var gridContainer = document.querySelector('.luckysheet-grid-window');
+        if (!gridContainer) {
+          console.log('找不到表格容器');
+          return;
+        }
+        
+        // 3. 找到当前单元格在屏幕上的位置（使用LuckySheet提供的DOM元素）
+        var cellElement = document.querySelector('.luckysheet-cell-selected');
+        if (!cellElement) {
+          console.log('找不到被选中的单元格');
+          return;
+        }
+        
+        // 4. 获取单元格的位置和尺寸
+        var cellRect = cellElement.getBoundingClientRect();
+        var containerRect = gridContainer.getBoundingClientRect();
+        
+        // 计算相对于容器的位置
+        var cellTop = cellRect.top - containerRect.top + gridContainer.scrollTop;
+        var cellLeft = cellRect.left - containerRect.left + gridContainer.scrollLeft;
+        var cellHeight = cellRect.height;
+        var cellWidth = cellRect.width;
+        
+        console.log('单元格位置:', { top: cellTop, left: cellLeft, height: cellHeight, width: cellWidth });
+        
+        // 5. 创建行高亮覆盖层
+        var rowHighlight = document.createElement('div');
+        rowHighlight.className = 'luckysheet-highlight-overlay luckysheet-row-highlight';
+        rowHighlight.setAttribute('style', 
+          'position: absolute; ' +
+          'top: ' + cellTop + 'px; ' +
+          'left: 0; ' +
+          'width: 100%; ' +
+          'height: ' + cellHeight + 'px; ' +
+          'background-color: rgba(135, 206, 250, 0.15); ' +
+          'pointer-events: none; ' +
+          'z-index: 100;'
+        );
+        gridContainer.appendChild(rowHighlight);
+        
+        // 6. 创建列高亮覆盖层
+        var colHighlight = document.createElement('div');
+        colHighlight.className = 'luckysheet-highlight-overlay luckysheet-col-highlight';
+        colHighlight.setAttribute('style', 
+          'position: absolute; ' +
+          'top: 0; ' +
+          'left: ' + cellLeft + 'px; ' +
+          'width: ' + cellWidth + 'px; ' +
+          'height: 100%; ' +
+          'background-color: rgba(135, 206, 250, 0.15); ' +
+          'pointer-events: none; ' +
+          'z-index: 99;'
+        );
+        gridContainer.appendChild(colHighlight);
+        
+        // 7. 添加自动清除
+        setTimeout(function() {
+          var highlights = document.querySelectorAll('.luckysheet-highlight-overlay');
+          for (var i = 0; i < highlights.length; i++) {
+            highlights[i].style.transition = 'opacity 1s';
+            highlights[i].style.opacity = '0';
+            
+            (function(element) {
+              setTimeout(function() {
+                if (element && element.parentNode) {
+                  element.parentNode.removeChild(element);
+                }
+              }, 155000);
+            })(highlights[i]);
+          }
+        }, 5000);
+        
+        console.log('DOM高亮设置完成');
+      } catch (error) {
+        console.error('DOM高亮处理出错:', error);
       }
-    }
+    }, 100);
+    
+    return true;
+  },
+
+  cellMouseup: function(cell, position) {
+    console.log('cellMouseup 事件触发', position);
     return true;
   },
 
   cellEditBefore: function(r, c) {
+    console.log('cellEditBefore 事件触发', r, c);
     const cellKey = `${r}-${c}`;
-    // 当开始编辑时，清除该单元格的处理记录
     processedProjectNumbers.delete(cellKey);
     return true;
   },
 
-  cellClick: undefined
+  cellClick: function(cell, position) {
+    console.log('cellClick 事件触发', position);
+    return true;
+  }
 };
 
+// 添加一个单独的高亮函数，便于在不同事件中调用
+function highLightRowAndCol(position) {
+  if (!position) {
+    console.log('position为空，无法高亮');
+    return;
+  }
+  
+  console.log('尝试高亮行列:', position);
+  
+  try {
+    // 获取当前选中的单元格位置
+    const r = position.r;
+    const c = position.c;
+    
+    // 获取表格数据
+    const sheetData = window.luckysheet.getSheetData();
+    if (!sheetData) {
+      console.log('无法获取表格数据');
+      return;
+    }
+    
+    // 计算最大行列
+    const maxRow = sheetData.length || 1000;
+    const maxCol = (sheetData[0] && sheetData[0].length) || 100;
+    
+    console.log(`表格尺寸: ${maxRow}行 x ${maxCol}列`);
+    
+    // 设置行列高亮
+    const ranges = [
+      // 行高亮
+      {
+        row: [r, r],
+        column: [0, maxCol - 1]
+      },
+      // 列高亮
+      {
+        row: [0, maxRow - 1],
+        column: [c, c]
+      }
+    ];
+    
+    console.log('准备设置高亮范围:', JSON.stringify(ranges));
+    
+    // 清除之前的高亮
+    window.luckysheet.clearRangeShow();
+    
+    // 应用高亮效果，使用更明显的颜色
+    window.luckysheet.setRangeShow(ranges, {
+      show: true,
+      backgroundColor: 'rgba(103, 173, 255, 0.3)'
+    });
+    
+    console.log('高亮设置完成');
+  } catch (error) {
+    console.error('设置行列高亮失败 - 详细错误:', error);
+  }
+}
 
 /**
  * 打开工程编号选择对话框
@@ -2059,6 +2205,21 @@ const handleProjectSelect = (item) => {
   if (currentSelectCallback.value) {
     currentSelectCallback.value(item)
   }
+}
+
+// 添加辅助函数用于创建单元格位置标识
+function createCellPos(n) {
+  let ordA = 'A'.charCodeAt(0)
+  let ordZ = 'Z'.charCodeAt(0)
+  let len = ordZ - ordA + 1
+  let s = ''
+  
+  while (n >= 0) {
+    s = String.fromCharCode((n % len) + ordA) + s
+    n = Math.floor(n / len) - 1
+  }
+  
+  return s
 }
 </script>
 
