@@ -65,12 +65,7 @@ v-if="fromPage=='1' || fromPage == '2'"
      
     </div>
     <div class="button-group">
-      <el-button 
-        class="custom-button"
-        @click="downloadExcel"
-      >
-        导出EXCEL
-      </el-button>
+    
       <el-button 
         class="custom-button"
         @click="saveDocAndClose"
@@ -102,6 +97,17 @@ v-if="fromPage=='1' || fromPage == '2'"
   </el-icon>
 </el-button>
 
+
+<el-button 
+        class="update-storage-btn"
+        @click="downloadExcel"
+        type="primary"
+        :loading="updating"
+            size="small"
+      >
+        导出
+      </el-button>
+
       <!-- 添加更新入库日期按钮 -->
       <el-button
         @click="updateStorageDates"
@@ -121,7 +127,7 @@ v-if="fromPage=='1' || fromPage == '2'"
         :loading="calculating"
         size="small"
       >
-        合计台数
+        合计
       </el-button>
     </div>
 
@@ -387,15 +393,7 @@ const cellInfo = ref(null)
 
 const userStore = useUserStore()
 
-/**
- * 日期信息对象结构
- * @typedef {Object} DateInfo
- * @property {number} date - 日期
- * @property {number} month - 月份
- * @property {number} year - 年份
- * @property {boolean} isMonthStart - 是否是月初
- * @property {string} monthTitle - 月份标题
- */
+// 日期信息对象结构包含：日期、月份、年份、是否月初、月份标题
 
 // 添加一个变量来记录已处理的工程编号
 let processedProjectNumbers = new Map(); // 记录每个单元格位置的已处理值
@@ -415,37 +413,33 @@ const triggerUpload = () => {
 const findDateHeaderRow = () => {
   const sheet = window.luckysheet.getSheetData();
   if (!sheet) return -1;
-  console.log('Sheet data:', sheet); // 调试日志
+  
   // 获取当前sheet的配置信息
   const config = window.luckysheet.getConfig();
-  const merges = config.merge || {}; // 获取合并单元格信息
+  const merges = config.merge || {};
   
   // 遍历前几行查找"工序＼日期"
-  for (let r = 0; r < Math.min(5, sheet.length); r++) {
-    // 检查普通单元格
-    if (sheet[r] && sheet[r][2] && // 检查第3列（c列）
-        (sheet[r][2].v === '工序＼日期' || 
-         sheet[r][2].m === '工序＼日期' || 
-         sheet[r][2].v?.toString().includes('工序＼日期'))) {
-      return r + 1; // 返回第二行（日期行）
+  for (let r = 0; r < Math.min(10, sheet.length); r++) {
+    // 检查每一行的第一列
+    const firstCell = sheet[r] && sheet[r][0];
+    if (firstCell && firstCell.v && typeof firstCell.v === 'string' && firstCell.v.includes('工序＼日期')) {
+      return r;
     }
     
     // 检查合并单元格
     for (let key in merges) {
       const merge = merges[key];
-      if (merge.r >= 0 && merge.r <= 1 && // 在第1-2行范围内
-          merge.c === 2 && // 在第3列（c列）
-          sheet[merge.r] && 
-          sheet[merge.r][merge.c] &&
-          (sheet[merge.r][merge.c].v === '工序＼日期' ||
-           sheet[merge.r][merge.c].m === '工序＼日期' ||
-           sheet[merge.r][merge.c].v?.toString().includes('工序＼日期'))) {
-        return merge.r + merge.rs; // 返回合并单元格的最后一行
+      if (merge.r === r && sheet[r] && sheet[r][merge.c]) {
+        const cellValue = sheet[r][merge.c].v;
+        if (cellValue && typeof cellValue === 'string' && cellValue.includes('工序＼日期')) {
+          return r;
+        }
       }
     }
   }
+  
   return -1;
-}
+};
 
 // 修改查找工程编号行的函数，返回所有工程编号行
 const findAllProjectNumberRows = () => {
@@ -491,38 +485,24 @@ const findTitleCell = () => {
   
   // 获取当前sheet的配置信息
   const config = window.luckysheet.getConfig();
-  const merges = config.merge || {}; // 获取合并单元格信息
+  const merges = config.merge || {};
   
   // 检查第一行是否包含标题
   if (sheet[0]) {
     // 先检查合并单元格（因为标题通常是合并的）
     for (let key in merges) {
       const merge = merges[key];
-      if (merge.r === 0 && // 在第一行
+      if (merge.r === 0 && 
           sheet[merge.r] && 
           sheet[merge.r][merge.c] &&
-          sheet[merge.r][merge.c].v) {
-        // 输出找到的内容以便调试
-        console.log('Found merged cell content:', sheet[merge.r][merge.c].v);
-        if (typeof sheet[merge.r][merge.c].v === 'string' && 
-            sheet[merge.r][merge.c].v.includes('水冷却器生产计划')) {
-          return { row: 0, col: merge.c };
-        }
-      }
-    }
-
-    // 如果在合并单元格中没找到，检查普通单元格
-    for (let c = 0; c < sheet[0].length; c++) {
-      const cell = sheet[0][c];
-      // 输出找到的内容以便调试
-      if (cell && cell.v) {
-        console.log('Found cell content:', cell.v);
-        if (typeof cell.v === 'string' && cell.v.includes('水冷却器生产计划')) {
-          return { row: 0, col: c };
-        }
+          sheet[merge.r][merge.c].v &&
+          typeof sheet[merge.r][merge.c].v === 'string' &&
+          sheet[merge.r][merge.c].v.includes('水冷却器生产计划')) {
+        return { row: 0, col: merge.c };
       }
     }
   }
+  
   return null;
 };
 
@@ -768,45 +748,127 @@ let isProcessing = false;
 
 const hook = {
   cellUpdateBefore: async function(r, c, value) {
-    // 检查是否是工程编号的第二列
     const firstColValue = window.luckysheet.getCellValue(r, 0);
     if (c !== 1 || firstColValue !== '工程编号') {
         return true;
     }
 
-    const actualValue = value?.toString()?.trim();
+    const actualValue = value && typeof value.toString === 'function' ? value.toString().trim() : '';
     if (!actualValue) return true;
 
-    // 创建单元格位置的唯一键
-    const cellKey = `${r}-${c}-${actualValue}`;
-    
-    // 如果该单元格的这个值已经处理过，直接返回
-    if (processedCells.has(cellKey)) {
-        return true;
+    // 防止重复处理
+    const cellKey = `${r}-${c}`;
+    if (processedProjectNumbers.has(cellKey) && processedProjectNumbers.get(cellKey) === actualValue) {
+      return true;
     }
 
     try {
-        console.log('开始调用模糊查询接口:', actualValue);
-        const searchResponse = await WaterCoolingProgramApi.getWaterCoolingCodeListProgramByCode(actualValue);
-        console.log('模糊查询接口返回:', searchResponse);
+      // 标记正在处理
+      if (isProcessing) {
+        console.log('已有处理进行中，跳过');
+        return true;
+      }
+      isProcessing = true;
 
-        if (searchResponse && searchResponse.length > 0) {
-            // 标记该单元格已处理
-            processedCells.set(cellKey, true);
-            
-            if (searchResponse.length === 1 && searchResponse[0] === actualValue) {
-                window.luckysheet.setCellValue(r, c, actualValue);
-                await fetchAndFillProjectDetails(actualValue, r);
-            } else {
-                openSelectionDialog(searchResponse, async selectedValue => {
-                    window.luckysheet.setCellValue(r, c, selectedValue);
-                    await fetchAndFillProjectDetails(selectedValue, r);
-                });
-            }
+      // 获取工程编号详情
+      const response = await getProcurementPlansBySpecs(actualValue);
+      
+      if (response && response.data) {
+        const apiData = response.data;
+        
+        // 找到当前工程编号所在组的起始行
+        const currentRow = r;
+        
+        // 获取下一个工程编号的位置
+        const nextProjectRow = getNextProjectRow(currentRow);
+        
+        // 计算可用行数
+        const availableRows = nextProjectRow - currentRow - 1;
+        
+        // 找到入库行
+        const sheetData = window.luckysheet.getSheetData();
+        let storageRow = -1;
+        
+        // 在可用范围内查找入库行
+        for (let i = currentRow; i < nextProjectRow; i++) {
+          const firstCell = sheetData[i] && sheetData[i][0];
+          if (firstCell && firstCell.v && typeof firstCell.v === 'string' && firstCell.v.includes('入库')) {
+            storageRow = i;
+            break;
+          }
         }
+
+        // 如果找到入库行，查找第一个数字及其对应日期
+        let storageDate = '';
+        if (storageRow !== -1) {
+          for (let c = 1; c < (sheetData[storageRow] || []).length; c++) {
+            const cell = sheetData[storageRow][c];
+            if (cell && cell.v && !isNaN(cell.v)) {
+              const dateCell = sheetData[1] && sheetData[1][c];
+              if (dateCell && dateCell.v && !isNaN(dateCell.v)) {
+                const day = parseInt(dateCell.v);
+                const config = window.luckysheet.getConfig();
+                const merges = config.merge || {};
+                
+                let yearMonth = '';
+                for (let key in merges) {
+                  const merge = merges[key];
+                  if (merge.r === 0 && c >= merge.c && c <= merge.c + merge.cs - 1) {
+                    yearMonth = sheetData[merge.r][merge.c] && sheetData[merge.r][merge.c].v || '';
+                    break;
+                  }
+                }
+                
+                if (yearMonth) {
+                  const match = yearMonth.match(/(\d{4})年(\d{1,2})月/);
+                  if (match) {
+                    const year = match[1];
+                    const month = match[2].padStart(2, '0');
+                    storageDate = `${year}-${month}-${day.toString().padStart(2, '0')}`;
+                    break;
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        if (availableRows > 0) {
+          let currentRow = r + 1;
+          const dataToFill = [
+            formatNumber(apiData.quantity),
+            apiData.model,
+            apiData.manufactureNumber,
+            apiData.orderUnit,
+            apiData.endUser,
+            apiData.customerNumber,
+            apiData.paintColor,
+            apiData.paintThickness,
+            formatDate(apiData.deliveryDate),
+            storageDate
+          ];
+
+          const rowsToFill = Math.min(availableRows, dataToFill.length);
+          for (let i = 0; i < rowsToFill; i++) {
+            if (dataToFill[i] !== undefined) {
+              window.luckysheet.setCellValue(currentRow + i, 1, dataToFill[i]);
+            }
+          }
+        }
+
+        window.luckysheet.refresh();
+        
+        // 记录已处理的工程编号
+        processedProjectNumbers.set(cellKey, actualValue);
+      } else {
+        console.warn('工程编号详情为空:', actualValue);
+      }
     } catch (error) {
-        console.error('模糊查询接口请求失败:', error);
+      console.error('处理工程编号失败:', error);
+    } finally {
+      isProcessing = false;
     }
+    
     return true;
   },
 
@@ -1331,27 +1393,47 @@ const selectExcel = async (url) => {
       showinfobar: false,
       data: exportJson.sheets,
         hook: hook,
+        showtoolbar: true,
+        showtoolbarConfig: {
+          undoRedo: true, // 撤销重做
+          paintFormat: false, // 格式刷
+          currencyFormat: false, // 货币格式
+          percentageFormat: false, // 百分比格式
+          numberDecrease: false, // 减少小数位数
+          numberIncrease: false, // 增加小数位数
+          moreFormats: false, // 更多格式
+          font: true, // 字体
+          fontSize: true, // 字号
+          bold: true, // 粗体
+          italic: false, // 斜体
+          strikethrough: false, // 删除线
+          underline: false, // 下划线
+          textColor: true, // 文字颜色
+          fillColor: true, // 单元格颜色
+          border: true, // 边框
+          mergeCell: true, // 合并单元格
+          horizontalAlignMode: true, // 水平对齐
+          verticalAlignMode: true, // 垂直对齐
+          textWrapMode: true, // 文字换行
+          textRotateMode: false, // 文字旋转
+          image: false, // 插入图片
+          link: false, // 插入链接
+          chart: false, // 图表
+          postil: false, // 批注
+          pivotTable: false, // 数据透视表
+          function: false, // 公式
+          frozenMode: true, // 冻结方式
+          sortAndFilter: true, // 排序和筛选
+          conditionalFormat: false, // 条件格式
+          dataVerification: false, // 数据验证
+          splitColumn: false, // 分列
+          screenshot: false, // 截图
+          findAndReplace: false, // 查找替换
+          protection: false, // 工作表保护
+          print: false // 打印
+        },
         created: function() {
-          // 为标题添加样式
-          const sheet = window.luckysheet.getSheetData();
-          const config = window.luckysheet.getConfig();
-          const merges = config.merge || {};
-          
-          for (let key in merges) {
-            const merge = merges[key];
-            if (merge.r === 0 && merge.c === 0) {  // A1 开始的合并单元格
-              window.luckysheet.setCellValue(0, 0, {
-                v: sheet[0][0]?.v,
-                fc: '#1890ff', // 文字颜色
-                un: 1,  // 下划线
-                ct: { // 添加鼠标悬停提示
-                  fa: '@',
-                  t: 's'
-                }
-              });
-              break;
-            }
-          }
+          console.log('Luckysheet 创建完成');
         },
         mounted: function() {
           console.log('Luckysheet 挂载完成');
@@ -1535,6 +1617,45 @@ onMounted(() => {
     lang: 'zh',
     showinfobar: false,
     hook: hook,
+    showtoolbar: true,
+    showtoolbarConfig: {
+      undoRedo: true, // 撤销重做
+      paintFormat: false, // 格式刷
+      currencyFormat: false, // 货币格式
+      percentageFormat: false, // 百分比格式
+      numberDecrease: false, // 减少小数位数
+      numberIncrease: false, // 增加小数位数
+      moreFormats: false, // 更多格式
+      font: true, // 字体
+      fontSize: true, // 字号
+      bold: true, // 粗体
+      italic: false, // 斜体
+      strikethrough: false, // 删除线
+      underline: false, // 下划线
+      textColor: true, // 文字颜色
+      fillColor: true, // 单元格颜色
+      border: true, // 边框
+      mergeCell: true, // 合并单元格
+      horizontalAlignMode: true, // 水平对齐
+      verticalAlignMode: true, // 垂直对齐
+      textWrapMode: true, // 文字换行
+      textRotateMode: false, // 文字旋转
+      image: false, // 插入图片
+      link: false, // 插入链接
+      chart: false, // 图表
+      postil: false, // 批注
+      pivotTable: false, // 数据透视表
+      function: false, // 公式
+      frozenMode: true, // 冻结方式
+      sortAndFilter: true, // 排序和筛选
+      conditionalFormat: false, // 条件格式
+      dataVerification: false, // 数据验证
+      splitColumn: false, // 分列
+      screenshot: false, // 截图
+      findAndReplace: false, // 查找替换
+      protection: false, // 工作表保护
+      print: false // 打印
+    },
     created: function() {
       console.log('Luckysheet 创建完成');
     },
@@ -2027,12 +2148,100 @@ const exportToExcel = () => {
 
 // 切换全屏方法
 const toggleFullscreen = () => {
-  isFullscreen.value = !isFullscreen.value
-  
-  // 给浏览器一点时间来完成DOM更新
-  setTimeout(() => {
-    window.luckysheet.resize()
-  }, 100)
+  try {
+    // 保存当前数据
+    const currentSheets = window.luckysheet.getAllSheets()
+    const currentConfig = window.luckysheet.getConfig()
+    
+    // 更新全屏状态
+    isFullscreen.value = !isFullscreen.value
+    
+    // 给浏览器足够的时间来完成DOM更新
+    setTimeout(() => {
+      try {
+        // 确保容器元素存在
+        const container = document.getElementById('luckysheet')
+        if (!container) {
+          console.error('找不到luckysheet容器')
+          return
+        }
+
+        // 销毁旧实例
+        window.luckysheet.destroy()
+        
+        // 再次确保DOM已更新
+        setTimeout(() => {
+          // 重新创建实例
+          window.luckysheet.create({
+            container: 'luckysheet',
+            lang: 'zh',
+            showinfobar: false,
+            data: currentSheets,
+            hook: hook,
+            showtoolbar: true,
+            showtoolbarConfig: {
+              undoRedo: true, // 撤销重做
+              paintFormat: false, // 格式刷
+              currencyFormat: false, // 货币格式
+              percentageFormat: false, // 百分比格式
+              numberDecrease: false, // 减少小数位数
+              numberIncrease: false, // 增加小数位数
+              moreFormats: false, // 更多格式
+              font: true, // 字体
+              fontSize: true, // 字号
+              bold: true, // 粗体
+              italic: false, // 斜体
+              strikethrough: false, // 删除线
+              underline: false, // 下划线
+              textColor: true, // 文字颜色
+              fillColor: true, // 单元格颜色
+              border: true, // 边框
+              mergeCell: true, // 合并单元格
+              horizontalAlignMode: true, // 水平对齐
+              verticalAlignMode: true, // 垂直对齐
+              textWrapMode: true, // 文字换行
+              textRotateMode: false, // 文字旋转
+              image: false, // 插入图片
+              link: false, // 插入链接
+              chart: false, // 图表
+              postil: false, // 批注
+              pivotTable: false, // 数据透视表
+              function: false, // 公式
+              frozenMode: true, // 冻结方式
+              sortAndFilter: true, // 排序和筛选
+              conditionalFormat: false, // 条件格式
+              dataVerification: false, // 数据验证
+              splitColumn: false, // 分列
+              screenshot: false, // 截图
+              findAndReplace: false, // 查找替换
+              protection: false, // 工作表保护
+              print: false // 打印
+            },
+            // 恢复其他配置
+            config: {
+              merge: currentConfig.merge || {},
+              rowlen: currentConfig.rowlen || {},
+              columnlen: currentConfig.columnlen || {},
+              rowhidden: currentConfig.rowhidden || {},
+              colhidden: currentConfig.colhidden || {},
+              borderInfo: currentConfig.borderInfo || []
+            }
+          })
+          
+          // 重新设置缩放
+          setTimeout(() => {
+            window.luckysheet.zoom(0.55)
+          }, 100)
+        }, 100)
+      } catch (error) {
+        console.error('重新创建Luckysheet失败:', error)
+        ElMessage.error('切换全屏失败')
+      }
+    }, 200)
+  } catch (error) {
+    console.error('切换全屏失败:', error)
+    ElMessage.error('切换全屏失败')
+  }
 }
 
 // 更新入库日期的处理函数
@@ -2208,7 +2417,7 @@ const handleProjectSelect = (item) => {
 }
 
 // 添加辅助函数用于创建单元格位置标识
-function createCellPos(n) {
+const createCellPos = function(n) {
   let ordA = 'A'.charCodeAt(0)
   let ordZ = 'Z'.charCodeAt(0)
   let len = ordZ - ordA + 1
