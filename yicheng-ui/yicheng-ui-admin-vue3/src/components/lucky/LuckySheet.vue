@@ -419,27 +419,31 @@ const findDateHeaderRow = () => {
   const merges = config.merge || {};
   
   // 遍历前几行查找"工序＼日期"
-  for (let r = 0; r < Math.min(10, sheet.length); r++) {
-    // 检查每一行的第一列
-    const firstCell = sheet[r] && sheet[r][0];
-    if (firstCell && firstCell.v && typeof firstCell.v === 'string' && firstCell.v.includes('工序＼日期')) {
-      return r;
+  for (let r = 0; r < Math.min(5, sheet.length); r++) {
+    // 检查普通单元格
+    if (sheet[r] && sheet[r][2] && // 检查第3列（c列）
+        (sheet[r][2].v === '工序＼日期' || 
+         sheet[r][2].m === '工序＼日期' || 
+         sheet[r][2].v?.toString().includes('工序＼日期'))) {
+      return r + 1; // 返回第二行（日期行）
     }
     
     // 检查合并单元格
     for (let key in merges) {
       const merge = merges[key];
-      if (merge.r === r && sheet[r] && sheet[r][merge.c]) {
-        const cellValue = sheet[r][merge.c].v;
-        if (cellValue && typeof cellValue === 'string' && cellValue.includes('工序＼日期')) {
-          return r;
-        }
+      if (merge.r >= 0 && merge.r <= 1 && // 在第1-2行范围内
+          merge.c === 2 && // 在第3列（c列）
+          sheet[merge.r] && 
+          sheet[merge.r][merge.c] &&
+          (sheet[merge.r][merge.c].v === '工序＼日期' ||
+           sheet[merge.r][merge.c].m === '工序＼日期' ||
+           sheet[merge.r][merge.c].v?.toString().includes('工序＼日期'))) {
+        return merge.r + merge.rs; // 返回合并单元格的最后一行
       }
     }
   }
-  
   return -1;
-};
+}
 
 // 修改查找工程编号行的函数，返回所有工程编号行
 const findAllProjectNumberRows = () => {
@@ -492,17 +496,31 @@ const findTitleCell = () => {
     // 先检查合并单元格（因为标题通常是合并的）
     for (let key in merges) {
       const merge = merges[key];
-      if (merge.r === 0 && 
+      if (merge.r === 0 && // 在第一行
           sheet[merge.r] && 
           sheet[merge.r][merge.c] &&
-          sheet[merge.r][merge.c].v &&
-          typeof sheet[merge.r][merge.c].v === 'string' &&
-          sheet[merge.r][merge.c].v.includes('水冷却器生产计划')) {
-        return { row: 0, col: merge.c };
+          sheet[merge.r][merge.c].v) {
+        // 输出找到的内容以便调试
+        console.log('Found merged cell content:', sheet[merge.r][merge.c].v);
+        if (typeof sheet[merge.r][merge.c].v === 'string' && 
+            sheet[merge.r][merge.c].v.includes('水冷却器生产计划')) {
+          return { row: 0, col: merge.c };
+        }
+      }
+    }
+
+    // 如果在合并单元格中没找到，检查普通单元格
+    for (let c = 0; c < sheet[0].length; c++) {
+      const cell = sheet[0][c];
+      // 输出找到的内容以便调试
+      if (cell && cell.v) {
+        console.log('Found cell content:', cell.v);
+        if (typeof cell.v === 'string' && cell.v.includes('水冷却器生产计划')) {
+          return { row: 0, col: c };
+        }
       }
     }
   }
-  
   return null;
 };
 
