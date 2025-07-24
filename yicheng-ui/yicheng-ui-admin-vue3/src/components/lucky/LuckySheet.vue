@@ -1506,7 +1506,50 @@ const selectExcel = async (url) => {
  * 导出Excel
  */
 const downloadExcel = () => {
-  exportExcel(luckysheet.getAllSheets(), '下载')
+  // 只保留第二列有值的行
+  let sheets = luckysheet.getAllSheets()
+  sheets = sheets.map(sheet => {
+    if (!sheet.data) return sheet
+    const data = sheet.data
+    const result = []
+    const HEADER_ROWS = 2 // 表头行数，如有变化请调整
+    const GROUP_SIZE = 11 // 每组行数，如有变化请调整
+    // 先保留表头
+    for (let i = 0; i < HEADER_ROWS; i++) {
+      if (data[i]) result.push(data[i])
+    }
+    // 从表头后开始分组
+    for (let i = HEADER_ROWS; i < data.length; ) {
+      if (
+        data[i] &&
+        data[i][0] && String(data[i][0].v || '').trim() === '工程编号' &&
+        data[i][1] && String(data[i][1].v || '').trim() !== ''
+      ) {
+        // 保留这个组的11行
+        for (let j = 0; j < GROUP_SIZE && (i + j) < data.length; j++) {
+          result.push(data[i + j])
+        }
+        i += GROUP_SIZE
+      } else {
+        i++
+      }
+    }
+    // 只保留到最后一个"入库日期"那一行为止
+    let lastIndex = -1;
+    for (let i = result.length - 1; i >= 0; i--) {
+      if (
+        result[i] &&
+        result[i][0] &&
+        String(result[i][0].v || '').trim() === '入库日期'
+      ) {
+        lastIndex = i;
+        break;
+      }
+    }
+    const finalResult = lastIndex >= 0 ? result.slice(0, lastIndex + 1) : result;
+    return { ...sheet, data: finalResult }
+  })
+  exportExcel(sheets, '下载')
 }
 
 /**
@@ -1522,7 +1565,49 @@ const saveDocAndClose = async () => {
   })
 
   try {
-    const sheets = window.luckysheet.getAllSheets()
+    let sheets = window.luckysheet.getAllSheets()
+    // 只保留第二列有值的行
+    sheets = sheets.map(sheet => {
+      if (!sheet.data) return sheet
+      const data = sheet.data
+      const result = []
+      const HEADER_ROWS = 2 // 表头行数，如有变化请调整
+      const GROUP_SIZE = 11 // 每组行数，如有变化请调整
+      // 先保留表头
+      for (let i = 0; i < HEADER_ROWS; i++) {
+        if (data[i]) result.push(data[i])
+      }
+      // 从表头后开始分组
+      for (let i = HEADER_ROWS; i < data.length; ) {
+        if (
+          data[i] &&
+          data[i][0] && String(data[i][0].v || '').trim() === '工程编号' &&
+          data[i][1] && String(data[i][1].v || '').trim() !== ''
+        ) {
+          // 保留这个组的11行
+          for (let j = 0; j < GROUP_SIZE && (i + j) < data.length; j++) {
+            result.push(data[i + j])
+          }
+          i += GROUP_SIZE
+        } else {
+          i++
+        }
+      }
+      // 只保留到最后一个"入库日期"那一行为止
+      let lastIndex = -1;
+      for (let i = result.length - 1; i >= 0; i--) {
+        if (
+          result[i] &&
+          result[i][0] &&
+          String(result[i][0].v || '').trim() === '入库日期'
+        ) {
+          lastIndex = i;
+          break;
+        }
+      }
+      const finalResult = lastIndex >= 0 ? result.slice(0, lastIndex + 1) : result;
+      return { ...sheet, data: finalResult }
+    })
     const userStore = useUserStore()
     
     const docData = {
@@ -1583,8 +1668,49 @@ function getCurrentDateTime() {
 
   console.info("保存并提交文档")
   try {
-    const sheets = window.luckysheet.getAllSheets()
-
+    let sheets = window.luckysheet.getAllSheets()
+    // 只保留第二列有值的行
+    sheets = sheets.map(sheet => {
+      if (!sheet.data) return sheet
+      const data = sheet.data
+      const result = []
+      const HEADER_ROWS = 2 // 表头行数，如有变化请调整
+      const GROUP_SIZE = 11 // 每组行数，如有变化请调整
+      // 先保留表头
+      for (let i = 0; i < HEADER_ROWS; i++) {
+        if (data[i]) result.push(data[i])
+      }
+      // 从表头后开始分组
+      for (let i = HEADER_ROWS; i < data.length; ) {
+        if (
+          data[i] &&
+          data[i][0] && String(data[i][0].v || '').trim() === '工程编号' &&
+          data[i][1] && String(data[i][1].v || '').trim() !== ''
+        ) {
+          // 保留这个组的11行
+          for (let j = 0; j < GROUP_SIZE && (i + j) < data.length; j++) {
+            result.push(data[i + j])
+          }
+          i += GROUP_SIZE
+        } else {
+          i++
+        }
+      }
+      // 只保留到最后一个"入库日期"那一行为止
+      let lastIndex = -1;
+      for (let i = result.length - 1; i >= 0; i--) {
+        if (
+          result[i] &&
+          result[i][0] &&
+          String(result[i][0].v || '').trim() === '入库日期'
+        ) {
+          lastIndex = i;
+          break;
+        }
+      }
+      const finalResult = lastIndex >= 0 ? result.slice(0, lastIndex + 1) : result;
+      return { ...sheet, data: finalResult }
+    })
     // 直接使用原始数据，不处理列宽
     const docData = {
       id: props.docId,
